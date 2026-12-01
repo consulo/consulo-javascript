@@ -15,6 +15,11 @@ import consulo.localize.LocalizeValue;
 @ExtensionImpl
 public class StatementsPerFunctionJSInspection extends JavaScriptInspection {
     @Override
+    public boolean isEnabledByDefault() {
+        return false;
+    }
+
+    @Override
     public String getID() {
         return "FunctionTooLongJS";
     }

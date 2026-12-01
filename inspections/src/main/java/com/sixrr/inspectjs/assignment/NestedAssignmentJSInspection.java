@@ -13,6 +13,11 @@ import consulo.localize.LocalizeValue;
 @ExtensionImpl
 public class NestedAssignmentJSInspection extends JavaScriptInspection {
     @Override
+    public boolean isEnabledByDefault() {
+        return false;
+    }
+
+    @Override
     public LocalizeValue getDisplayName() {
         return InspectionJSLocalize.nestedAssignmentDisplayName();
     }

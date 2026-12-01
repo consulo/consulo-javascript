@@ -23,6 +23,11 @@ import org.jspecify.annotations.Nullable;
 
 @ExtensionImpl
 public class NegatedConditionalExpressionJSInspection extends JavaScriptInspection {
+    @Override
+    public boolean isEnabledByDefault() {
+        return false;
+    }
+
     private final NegatedConditionalFix fix = new NegatedConditionalFix();
 
     @Override

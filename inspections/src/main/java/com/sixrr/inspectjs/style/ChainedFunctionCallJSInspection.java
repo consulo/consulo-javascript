@@ -20,6 +20,11 @@ public class ChainedFunctionCallJSInspection extends JavaScriptInspection {
     }
 
     @Override
+    public boolean isEnabledByDefault() {
+        return false;
+    }
+
+    @Override
     public LocalizeValue getDisplayName() {
         return InspectionJSLocalize.chainedFunctionCallDisplayName();
     }

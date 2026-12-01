@@ -25,6 +25,11 @@ import org.jspecify.annotations.Nullable;
 
 @ExtensionImpl
 public class NegatedIfStatementJSInspection extends JavaScriptInspection {
+    @Override
+    public boolean isEnabledByDefault() {
+        return false;
+    }
+
     private final NegatedIfElseFix fix = new NegatedIfElseFix();
 
     @Override

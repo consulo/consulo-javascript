@@ -14,6 +14,11 @@ import org.jspecify.annotations.Nullable;
 @ExtensionImpl
 public class BlockStatementJSInspection extends JavaScriptInspection {
     @Override
+    public boolean isEnabledByDefault() {
+        return false;
+    }
+
+    @Override
     public LocalizeValue getDisplayName() {
         return InspectionJSLocalize.unnecessaryBlockStatementDisplayName();
     }

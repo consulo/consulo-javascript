@@ -28,6 +28,11 @@ public class ThreeNegationsPerFunctionJSInspection extends JavaScriptInspection 
         return JSGroupNames.FUNCTIONMETRICS_GROUP_NAME;
     }
 
+    @Override
+    public boolean isEnabledByDefault() {
+        return false;
+    }
+
     @RequiredReadAction
     @Override
     public String buildErrorString(Object state, Object... args) {

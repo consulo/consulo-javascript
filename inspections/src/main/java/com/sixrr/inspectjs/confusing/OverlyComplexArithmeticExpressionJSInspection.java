@@ -16,6 +16,11 @@ import java.util.Set;
 
 @ExtensionImpl
 public class OverlyComplexArithmeticExpressionJSInspection extends JavaScriptInspection {
+    @Override
+    public boolean isEnabledByDefault() {
+        return false;
+    }
+
     protected static final Set<IElementType> OUR_ARITHMETIC_TOKENS = Set.of(
         JSTokenTypes.PLUS,
         JSTokenTypes.MINUS,

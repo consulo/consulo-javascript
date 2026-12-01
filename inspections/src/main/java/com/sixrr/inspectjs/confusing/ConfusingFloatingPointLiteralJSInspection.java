@@ -21,6 +21,11 @@ import java.util.regex.Pattern;
 
 @ExtensionImpl
 public class ConfusingFloatingPointLiteralJSInspection extends JavaScriptInspection {
+    @Override
+    public boolean isEnabledByDefault() {
+        return false;
+    }
+
     private static final Pattern PICKY_FLOATING_POINT_PATTERN = Pattern.compile("[0-9]+\\.[0-9]+((e|E)(-)?[0-9]+)?(f|F|d|D)?");
 
     @Override

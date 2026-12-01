@@ -15,6 +15,11 @@ import org.jspecify.annotations.Nullable;
 @ExtensionImpl
 public class TailRecursionJSInspection extends JavaScriptInspection {
     @Override
+    public boolean isEnabledByDefault() {
+        return false;
+    }
+
+    @Override
     public LocalizeValue getGroupDisplayName() {
         return JSGroupNames.CONTROL_FLOW_GROUP_NAME;
     }

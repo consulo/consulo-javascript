@@ -23,6 +23,11 @@ public class NestedConditionalExpressionJSInspection extends JavaScriptInspectio
         return JSGroupNames.CONFUSING_GROUP_NAME;
     }
 
+    @Override
+    public boolean isEnabledByDefault() {
+        return false;
+    }
+
     @Nullable
     @Override
     @RequiredReadAction

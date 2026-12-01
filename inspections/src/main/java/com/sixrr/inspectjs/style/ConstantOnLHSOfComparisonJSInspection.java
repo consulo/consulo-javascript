@@ -19,6 +19,11 @@ import org.intellij.lang.annotations.Pattern;
 
 @ExtensionImpl
 public class ConstantOnLHSOfComparisonJSInspection extends JavaScriptInspection {
+    @Override
+    public boolean isEnabledByDefault() {
+        return false;
+    }
+
     private final SwapComparisonFix fix = new SwapComparisonFix();
 
     @Override

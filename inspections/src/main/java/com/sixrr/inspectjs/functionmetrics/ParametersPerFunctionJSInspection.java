@@ -17,6 +17,11 @@ import org.intellij.lang.annotations.Pattern;
 @ExtensionImpl
 public class ParametersPerFunctionJSInspection extends JavaScriptInspection {
     @Override
+    public boolean isEnabledByDefault() {
+        return false;
+    }
+
+    @Override
     @Pattern(value = "[a-zA-Z_0-9.-]+")
     public String getID() {
         return "OverlyComplexFunctionJS";

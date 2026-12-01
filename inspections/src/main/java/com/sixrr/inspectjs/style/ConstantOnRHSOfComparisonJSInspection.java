@@ -40,6 +40,11 @@ public class ConstantOnRHSOfComparisonJSInspection extends JavaScriptInspection 
     }
 
     @Override
+    public boolean isEnabledByDefault() {
+        return false;
+    }
+
+    @Override
     @RequiredReadAction
     public String buildErrorString(Object state, Object... args) {
         return InspectionJSLocalize.constantOnRightSideOfComparisonErrorString().get();

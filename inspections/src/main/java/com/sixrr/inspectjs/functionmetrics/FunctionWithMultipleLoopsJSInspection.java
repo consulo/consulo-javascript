@@ -14,6 +14,11 @@ import consulo.localize.LocalizeValue;
 @ExtensionImpl
 public class FunctionWithMultipleLoopsJSInspection extends JavaScriptInspection {
     @Override
+    public boolean isEnabledByDefault() {
+        return false;
+    }
+
+    @Override
     public LocalizeValue getDisplayName() {
         return InspectionJSLocalize.functionWithMultipleLoopsDisplayName();
     }

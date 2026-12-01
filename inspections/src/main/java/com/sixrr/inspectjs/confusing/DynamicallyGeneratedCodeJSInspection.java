@@ -16,6 +16,11 @@ import org.jspecify.annotations.Nullable;
 @ExtensionImpl
 public class DynamicallyGeneratedCodeJSInspection extends JavaScriptInspection {
     @Override
+    public boolean isEnabledByDefault() {
+        return false;
+    }
+
+    @Override
     public LocalizeValue getDisplayName() {
         return InspectionJSLocalize.dynamicallyGeneratedCodeDisplayName();
     }

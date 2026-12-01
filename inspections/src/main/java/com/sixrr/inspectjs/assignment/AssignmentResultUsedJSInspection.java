@@ -14,6 +14,11 @@ import org.jspecify.annotations.Nullable;
 @ExtensionImpl
 public class AssignmentResultUsedJSInspection extends JavaScriptInspection {
     @Override
+    public boolean isEnabledByDefault() {
+        return false;
+    }
+
+    @Override
     public LocalizeValue getDisplayName() {
         return InspectionJSLocalize.resultOfAssignmentUsedDisplayname();
     }
