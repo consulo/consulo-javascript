@@ -7,9 +7,12 @@ import com.intellij.lang.javascript.psi.JSVariable;
 import com.intellij.lang.javascript.psi.impl.JSElementImpl;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.language.ast.ASTNode;
+import consulo.language.psi.PsiElement;
 
 
-import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * @author VISTALL
@@ -28,11 +31,19 @@ public class JavaSciptDestructuringObjectImpl extends JSElementImpl implements J
     @Override
     @RequiredReadAction
     public JSVariable[] getVariables() {
-        JSDestructuringShorthandedProperty[] properties = getProperties();
-        if (properties.length == 0) {
-            return JSVariable.EMPTY_ARRAY;
+        List<JSVariable> variables = new ArrayList<>();
+        for (PsiElement child = getFirstChild(); child != null; child = child.getNextSibling()) {
+            if (child instanceof JSDestructuringShorthandedProperty property) {
+                JSVariable variable = property.getVariable();
+                if (variable != null) {
+                    variables.add(variable);
+                }
+            }
+            else if (child instanceof JSDestructuringObject nested) {
+                Collections.addAll(variables, nested.getVariables());
+            }
         }
-        return Arrays.stream(properties).map(JSDestructuringShorthandedProperty::getVariable).toArray(JSVariable[]::new);
+        return variables.isEmpty() ? JSVariable.EMPTY_ARRAY : variables.toArray(JSVariable[]::new);
     }
 
     @Override

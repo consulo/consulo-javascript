@@ -586,7 +586,7 @@ public class StatementParsing extends Parsing {
 
         builder.advanceLexer();
 
-        if (builder.getTokenType() == JSTokenTypes.LBRACE) {
+        if (builder.getTokenType() == JSTokenTypes.LBRACE || builder.getTokenType() == JSTokenTypes.LBRACKET) {
             parseDeconstructionElement(builder);
         }
         else {
@@ -616,6 +616,15 @@ public class StatementParsing extends Parsing {
 
     protected void parseDeconstructionElement(PsiBuilder builder) {
         PsiBuilder.Marker mark = builder.mark();
+
+        if (builder.getTokenType() == JSTokenTypes.LBRACKET) {
+            parseArrayDestructuringPattern(builder);
+
+            parseVarInitializer(builder, false);
+
+            mark.done(JSElementTypes.DESTRUCTURING_ELEMENT);
+            return;
+        }
 
         PsiBuilder.Marker desctructionObjectMarker = builder.mark();
         builder.advanceLexer();
@@ -653,6 +662,62 @@ public class StatementParsing extends Parsing {
         parseVarInitializer(builder, false);
 
         mark.done(JSElementTypes.DESTRUCTURING_ELEMENT);
+    }
+
+    /**
+     * {@code [a, , b = 1, [c, d], ...rest]}
+     */
+    protected void parseArrayDestructuringPattern(PsiBuilder builder) {
+        LOG.assertTrue(builder.getTokenType() == JSTokenTypes.LBRACKET);
+
+        PsiBuilder.Marker patternMarker = builder.mark();
+        builder.advanceLexer();
+
+        while (!builder.eof() && builder.getTokenType() != JSTokenTypes.RBRACKET) {
+            // elision: [, b]
+            if (builder.getTokenType() == JSTokenTypes.COMMA) {
+                builder.advanceLexer();
+                continue;
+            }
+
+            boolean rest = false;
+            if (builder.getTokenType() == JSTokenTypes.DOT_DOT_DOT) {
+                rest = true;
+                builder.advanceLexer();
+            }
+
+            if (builder.getTokenType() == JSTokenTypes.LBRACKET) {
+                parseArrayDestructuringPattern(builder);
+            }
+            else if (isIdentifierToken(builder)) {
+                PsiBuilder.Marker propertyMarker = builder.mark();
+                PsiBuilder.Marker varMarker = builder.mark();
+                builder.advanceLexer();
+                if (!rest) {
+                    parseVarInitializer(builder, true);
+                }
+                varMarker.done(JSElementTypes.VARIABLE);
+                propertyMarker.done(JSElementTypes.DESTRUCTURING_SHORTHANDED_PROPERTY);
+            }
+            else {
+                PsiBuilder.Marker err = builder.mark();
+                builder.advanceLexer();
+                err.error(JavaScriptLocalize.javascriptParserMessageExpectedIdentifier());
+                continue;
+            }
+
+            if (builder.getTokenType() == JSTokenTypes.COMMA) {
+                builder.advanceLexer();
+            }
+            else if (builder.getTokenType() != JSTokenTypes.RBRACKET) {
+                builder.error(JavaScriptLocalize.javascriptParserMessageExpectedComma());
+                break;
+            }
+        }
+
+        Parsing.checkMatches(builder, JSTokenTypes.RBRACKET, JavaScriptLocalize.javascriptParserMessageExpectedRbracket());
+
+        patternMarker.done(JSElementTypes.DESTRUCTURING_OBJECT);
     }
 
     protected void checkForSemicolon(PsiBuilder builder) {
