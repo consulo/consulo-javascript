@@ -24,6 +24,7 @@ import consulo.language.psi.*;
 import consulo.language.psi.resolve.ResolveCache;
 import consulo.language.psi.util.PsiTreeUtil;
 import consulo.language.util.IncorrectOperationException;
+import consulo.typescript.language.impl.module.TypeScriptAmbientModules;
 import consulo.typescript.language.impl.psi.TypeScriptResolveUtil;
 import consulo.typescript.language.psi.TypeScriptTypes;
 import jakarta.annotation.Nonnull;
@@ -174,7 +175,8 @@ public class TypeScriptReferenceExpressionMixin extends TypeScriptExpressionMixi
         if (qualifier instanceof JSReferenceExpression containerReference) {
             PsiElement container = containerReference.resolve();
             if (container instanceof PsiFile
-                || (container != null && TypeScriptResolveUtil.isEnumOrNamespace(container))) {
+                || (container != null && (TypeScriptResolveUtil.isEnumOrNamespace(container) || TypeScriptAmbientModules.isAmbientModule(container)
+                || TypeScriptAmbientModules.isModuleContainer(container)))) {
                 return PsiElementResolveResult.createResults(TypeScriptResolveUtil.findQualifiedMembers(container, name));
             }
         }
@@ -279,7 +281,8 @@ public class TypeScriptReferenceExpressionMixin extends TypeScriptExpressionMixi
         if (container instanceof PsiFile module) {
             members.addAll(TypeScriptModuleUtil.findAllExports(module));
         }
-        else if (container != null && TypeScriptResolveUtil.isEnumOrNamespace(container)) {
+        else if (container != null && (TypeScriptResolveUtil.isEnumOrNamespace(container) || TypeScriptAmbientModules.isAmbientModule(container)
+            || TypeScriptAmbientModules.isModuleContainer(container))) {
             members.addAll(TypeScriptResolveUtil.findQualifiedMembers(container, null));
         }
         else {

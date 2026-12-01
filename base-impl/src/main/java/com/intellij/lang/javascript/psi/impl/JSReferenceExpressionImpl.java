@@ -22,9 +22,11 @@ import com.intellij.lang.javascript.psi.*;
 import com.intellij.lang.javascript.psi.resolve.*;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.access.RequiredWriteAction;
+import consulo.application.Application;
 import consulo.document.util.TextRange;
 import consulo.javascript.impl.module.resolve.JavaScriptModuleMembers;
 import consulo.javascript.lang.psi.impl.resolve.ResolveHelper;
+import consulo.javascript.psi.resolve.JavaScriptTypeMembers;
 import consulo.javascript.language.JavaScriptFeature;
 import consulo.javascript.language.JavaScriptLanguage;
 import consulo.javascript.language.JavaScriptVersionUtil;
@@ -483,10 +485,28 @@ public class JSReferenceExpressionImpl extends JSExpressionImpl implements JSRef
             }
 
             ResolveResult[] results = processor.getResultsAsResolveResults();
-            if (results.length == 0 && !processor.myHasType) {
-                // the qualifier has no type (an untyped parameter): the members of that name of the classes and
-                // interfaces in scope - element.innerHTML is Element.innerHTML
-                return JSResolveUtil.findMembersByName(this, referencedName);
+            if (results.length == 0) {
+                // the type by the declarations of another language: output.destroy() of
+                // const output = fs.createWriteStream(file) - the WriteStream of @types/node; more exact than a guess of
+                // JavaScript's own type (a && b)
+                List<JavaScriptTypeMembers> typeMembersList = Application.get().getExtensionList(JavaScriptTypeMembers.class);
+                for (JavaScriptTypeMembers typeMembers : typeMembersList) {
+                    List<PsiElement> members = typeMembers.findMembers(qualifier, referencedName);
+                    if (!members.isEmpty()) {
+                        return PsiElementResolveResult.createResults(members);
+                    }
+                }
+                // a member of a dynamic value (any): not checked, the reference stands for itself
+                for (JavaScriptTypeMembers typeMembers : typeMembersList) {
+                    if (typeMembers.isDynamic(qualifier)) {
+                        return new ResolveResult[]{new JSResolveUtil.MyResolveResult(this)};
+                    }
+                }
+                if (!processor.myHasType) {
+                    // the qualifier has no type (an untyped parameter): the members of that name of the classes and
+                    // interfaces in scope - element.innerHTML is Element.innerHTML
+                    return JSResolveUtil.findMembersByName(this, referencedName);
+                }
             }
             return results;
         }

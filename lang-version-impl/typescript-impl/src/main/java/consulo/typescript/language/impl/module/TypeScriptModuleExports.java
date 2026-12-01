@@ -39,7 +39,7 @@ public class TypeScriptModuleExports implements JavaScriptModuleExports {
      */
     @Override
     public boolean acceptsDeclaration(PsiElement module) {
-        return TypeScriptAmbientModules.isAmbientModule(module) || isTreeContainer(module);
+        return TypeScriptAmbientModules.isAmbientModule(module) || TypeScriptAmbientModules.isModuleContainer(module) || isTreeContainer(module);
     }
 
     /**
@@ -47,6 +47,9 @@ public class TypeScriptModuleExports implements JavaScriptModuleExports {
      * one of a stub (a global namespace of lib.*.d.ts, Reflect) is left to the global resolve, its AST isn't loaded
      */
     private static boolean isTreeContainer(PsiElement element) {
+        if (element.getLanguage() != TypeScriptLanguage.INSTANCE) {
+            return false;
+        }
         if (element instanceof StubBasedPsiElementBase<?> stubBased) {
             if (stubBased.getGreenStub() != null) {
                 return false;

@@ -30,8 +30,13 @@ import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
 import consulo.language.psi.PsiManager;
 import consulo.language.psi.scope.GlobalSearchScope;
+import consulo.language.psi.stub.StubElement;
+import consulo.language.psi.util.PsiTreeUtil;
+import consulo.language.impl.psi.PsiFileImpl;
+import com.intellij.lang.javascript.psi.JSClass;
 import consulo.project.DumbService;
 import consulo.project.Project;
+import consulo.typescript.language.TypeScriptLanguage;
 import consulo.typescript.language.impl.psi.TypeScriptElementImpl;
 import consulo.typescript.language.impl.psi.TypeScriptModuleUtil;
 import consulo.typescript.language.psi.TypeScriptTypes;
@@ -74,6 +79,17 @@ public class TypeScriptAmbientModules implements JavaScriptModuleDeclarations {
      */
     @RequiredReadAction
     public static @Nullable PsiElement findInFile(PsiFile file, String name) {
+        // by the stub of the file: its AST isn't loaded
+        StubElement<?> stub = file instanceof PsiFileImpl fileImpl ? (fileImpl.getGreenStub() != null ? fileImpl.getGreenStub() : fileImpl.getStub()) : null;
+        if (stub != null) {
+            for (StubElement<?> child : stub.getChildrenStubs()) {
+                PsiElement element = child.getPsi();
+                if (element instanceof JSClass && name.equals(getModuleName(element))) {
+                    return element;
+                }
+            }
+            return null;
+        }
         for (PsiElement statement : TypeScriptModuleUtil.getTopLevelStatements(file)) {
             PsiElement candidate = statement;
             if (statement.getNode().getElementType() == TypeScriptTypes.AMBIENT_DECLARATION) {
@@ -91,11 +107,20 @@ public class TypeScriptAmbientModules implements JavaScriptModuleDeclarations {
      * {@code fs} of {@code declare module "fs" { ... }}; none for another element ({@code namespace A { ... }})
      */
     public static @Nullable String getModuleName(PsiElement element) {
-        // a module declared by name is never stubbed: an element of a stub (a namespace of lib.*.d.ts) isn't one, its
-        // AST isn't loaded to tell
-        if (element instanceof StubBasedPsiElementBase<?> stubBased && (stubBased.getElementType() != TypeScriptTypes.NAMESPACE_DECLARATION
-            || stubBased.getGreenStub() != null)) {
+        // by the stub (the quoted name of the namespace): the AST of a declaration file isn't loaded to tell
+        if (element.getLanguage() != TypeScriptLanguage.INSTANCE) {
             return null;
+        }
+        if (element instanceof StubBasedPsiElementBase<?> stubBased) {
+            if (getElementType(stubBased) != TypeScriptTypes.NAMESPACE_DECLARATION) {
+                return null;
+            }
+            if (stubBased.getGreenStub() != null) {
+                String name = element instanceof JSClass namespace ? namespace.getName() : null;
+                return name != null && name.length() >= 2 && (name.charAt(0) == '"' || name.charAt(0) == '\'')
+                    ? name.substring(1, name.length() - 1)
+                    : null;
+            }
         }
         ASTNode node = element.getNode();
         if (node == null || node.getElementType() != TypeScriptTypes.NAMESPACE_DECLARATION) {
@@ -114,8 +139,44 @@ public class TypeScriptAmbientModules implements JavaScriptModuleDeclarations {
         return null;
     }
 
+    /**
+     * The element type of the stub, else of the AST: a stub based element of an element type without stubs (a reference
+     * expression) has no stub type
+     */
+    public static @Nullable IElementType getElementType(StubBasedPsiElementBase<?> element) {
+        StubElement<?> stub = element.getGreenStub();
+        if (stub != null) {
+            return stub.getStubType();
+        }
+        ASTNode node = element.getNode();
+        return node != null ? node.getElementType() : null;
+    }
+
     public static boolean isAmbientModule(PsiElement element) {
         return getModuleName(element) != null;
+    }
+
+    /**
+     * A namespace or an enum of a module declared by name ({@code window} of {@code declare module 'vscode'}), by the
+     * stub parents: a container of members reached through the module
+     */
+    @RequiredReadAction
+    public static boolean isModuleContainer(PsiElement element) {
+        if (element.getLanguage() != TypeScriptLanguage.INSTANCE) {
+            return false;
+        }
+        IElementType type = element instanceof StubBasedPsiElementBase<?> stubBased ? getElementType(stubBased)
+            : element.getNode() != null ? element.getNode().getElementType() : null;
+        if (type != TypeScriptTypes.NAMESPACE_DECLARATION && type != TypeScriptTypes.ENUM_DECLARATION) {
+            return false;
+        }
+        for (PsiElement parent = PsiTreeUtil.getStubOrPsiParent(element); parent != null && !(parent instanceof PsiFile);
+             parent = PsiTreeUtil.getStubOrPsiParent(parent)) {
+            if (isAmbientModule(parent)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

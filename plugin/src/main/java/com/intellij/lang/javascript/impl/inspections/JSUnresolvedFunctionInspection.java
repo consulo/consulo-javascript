@@ -503,14 +503,33 @@ public class JSUnresolvedFunctionInspection extends JSInspection {
             }
         }
         else if (name != null && function.getParent() != null) {
-            // the AST is loaded
-            for (PsiElement child : function.getParent().getChildren()) {
-                if (child instanceof JSFunction sibling && name.equals(sibling.getName())) {
+            // the AST is loaded: the functions of the container, also the ones wrapped by a statement (export function f
+            // of a declare module "x" block)
+            PsiElement container = function.getParent();
+            while (container.getParent() != null && !(container instanceof JSBlockStatement || container instanceof JSClass
+                || container instanceof PsiFile || container.getParent() instanceof JSClass)) {
+                container = container.getParent();
+            }
+            collectFunctions(container, name, OVERLOAD_WRAPPER_DEPTH, result);
+        }
+        return result.isEmpty() ? List.of(function) : result;
+    }
+
+    // the statement and export nodes around a function of a block
+    private static final int OVERLOAD_WRAPPER_DEPTH = 3;
+
+    @RequiredReadAction
+    private static void collectFunctions(PsiElement container, String name, int depth, List<JSFunction> result) {
+        for (PsiElement child = container.getFirstChild(); child != null; child = child.getNextSibling()) {
+            if (child instanceof JSFunction sibling) {
+                if (name.equals(sibling.getName())) {
                     result.add(sibling);
                 }
             }
+            else if (depth > 1 && !(child instanceof JSBlockStatement || child instanceof JSClass)) {
+                collectFunctions(child, name, depth - 1, result);
+            }
         }
-        return result.isEmpty() ? List.of(function) : result;
     }
 
     /**

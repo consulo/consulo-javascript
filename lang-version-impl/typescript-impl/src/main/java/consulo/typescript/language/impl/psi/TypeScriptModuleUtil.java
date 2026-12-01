@@ -393,6 +393,16 @@ public final class TypeScriptModuleUtil {
                 case EQUALS -> {
                     String localName = export.localName();
                     List<PsiElement> entities = localName == null ? List.of() : findTopLevelDeclarations(module, localName);
+                    // import stream = require("stream"); export = stream: the other module is this one
+                    PsiElement aliased = entities.isEmpty() && localName != null ? resolveRequireAlias(module, localName) : null;
+                    if (aliased != null) {
+                        if (DEFAULT_EXPORT.equals(name)) {
+                            result.add(aliased);
+                        }
+                        else {
+                            JavaScriptModuleExports.collectModule(aliased, name, result, visited);
+                        }
+                    }
                     if (DEFAULT_EXPORT.equals(name)) {
                         result.addAll(entities);
                     }
@@ -412,6 +422,22 @@ public final class TypeScriptModuleUtil {
             && exports.stream().noneMatch(export -> export.kind() == JSModuleExport.Kind.EQUALS)) {
             result.addAll(findTopLevelDeclarations(module, name));
         }
+    }
+
+    /**
+     * The module of {@code import name = require("x")} of the module, none for another declaration of the name
+     */
+    @Nullable
+    @RequiredReadAction
+    private static PsiElement resolveRequireAlias(PsiElement module, String name) {
+        for (PsiElement statement : getStatements(module)) {
+            ASTNode node = statement.getNode();
+            ASTNode identifier = node.getElementType() == TypeScriptTypes.IMPORT_DECLARATION ? node.findChildByType(JSTokenTypes.IDENTIFIER) : null;
+            if (identifier != null && name.equals(identifier.getText()) && node.findChildByType(TypeScriptTypes.EQ) != null) {
+                return resolveModuleOf(module, getModuleSpecifier(statement));
+            }
+        }
+        return null;
     }
 
     @Nullable

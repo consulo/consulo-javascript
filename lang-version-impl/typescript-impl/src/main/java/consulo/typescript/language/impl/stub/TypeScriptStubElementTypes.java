@@ -5,6 +5,7 @@ import com.intellij.lang.javascript.psi.JSFunction;
 import com.intellij.lang.javascript.psi.JSReferenceList;
 import com.intellij.lang.javascript.psi.JSVarStatement;
 import com.intellij.lang.javascript.psi.JSVariable;
+import com.intellij.lang.javascript.JSTokenTypes;
 import com.intellij.lang.javascript.psi.stubs.JSClassStub;
 import com.intellij.lang.javascript.psi.stubs.JSFunctionStub;
 import com.intellij.lang.javascript.psi.stubs.JSReferenceListStub;
@@ -111,12 +112,17 @@ public interface TypeScriptStubElementTypes {
 
     /**
      * {@code namespace Intl { ... }} of the file (or of a namespace, not indexed then): a global name with members, like
-     * a class. Not {@code declare module "x"} (a module of its own).
+     * a class. Also {@code declare module "fs" { ... }} of the file, named by its quoted name (no identifier is one): its
+     * declarations are namespace members, not global names, and the members of its classes are in the member index.
      */
     IStubElementType<JSClassStub, JSClass> NAMESPACE_DECLARATION = new JSClassElementType("NAMESPACE_DECLARATION", TypeScriptLanguage.INSTANCE) {
         @Override
         public boolean shouldCreateStub(ASTNode node) {
-            return node.findChildByType(TypeScriptTypes.QUALIFIED_NAME) != null && (isTopLevel(node) || isNamespaceMember(node));
+            if (node.findChildByType(TypeScriptTypes.QUALIFIED_NAME) != null) {
+                return isTopLevel(node) || isNamespaceMember(node);
+            }
+            return isTopLevel(node)
+                && (node.findChildByType(JSTokenTypes.STRING_LITERAL) != null || node.findChildByType(JSTokenTypes.SINGLE_QUOTE_STRING_LITERAL) != null);
         }
 
         @Override

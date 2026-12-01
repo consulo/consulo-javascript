@@ -77,6 +77,21 @@ public class PredefinedLibraryInspectionTest {
     }
 
     /**
+     * The overloads of a function of a module declared by name: each is wrapped by its export statement.
+     */
+    @Test
+    public void testOverloadsOfDeclaredModule(CodeInsightTestFixture fixture) throws Exception {
+        fixture.addFileToProject(CodeInsightTestFixture.SOURCE_ROOT + "/types/https.d.ts", """
+            declare module "https" {
+                export function get(options: string, callback?: (response: object) => void): object;
+                export function get(url: string, options: object, callback?: (response: object) => void): object;
+            }
+            """);
+        fixture.configureByText("overloads.js", "const https = require('https');\nhttps.get('u', {}, response => {});\nhttps.get('u');\n");
+        assertEquals(List.of(), problems(fixture, PARAMETERS));
+    }
+
+    /**
      * The highlighted texts of the problems.
      */
     private static List<String> problems(CodeInsightTestFixture fixture, String key) throws Exception {

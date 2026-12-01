@@ -5,6 +5,7 @@ import com.intellij.lang.javascript.psi.JSReferenceList;
 import com.intellij.lang.javascript.psi.stubs.JSClassStub;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.language.ast.ASTNode;
+import consulo.language.ast.TokenSet;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.resolve.PsiScopeProcessor;
 import consulo.language.psi.resolve.ResolveState;
@@ -45,6 +46,25 @@ public class TypeScriptNamespaceMixin<T extends JSClassStub> extends TypeScriptI
     @RequiredReadAction
     public JSReferenceList getExtendsList() {
         return null;
+    }
+
+    /**
+     * The name: the identifier ({@code namespace Intl}), the quoted name of {@code declare module "fs"} (no identifier
+     * is one, so it isn't a global name).
+     */
+    @RequiredReadAction
+    @Override
+    public String getName() {
+        JSClassStub stub = getGreenStub();
+        if (stub != null) {
+            return stub.getName();
+        }
+        PsiElement identifier = getNameIdentifier();
+        if (identifier != null) {
+            return identifier.getText();
+        }
+        ASTNode string = getNode().findChildByType(TokenSet.create(JSTokenTypes.STRING_LITERAL, JSTokenTypes.SINGLE_QUOTE_STRING_LITERAL));
+        return string != null ? string.getText() : null;
     }
 
     /**
