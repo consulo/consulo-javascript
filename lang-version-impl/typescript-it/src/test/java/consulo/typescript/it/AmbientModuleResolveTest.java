@@ -20,10 +20,13 @@ import consulo.application.ReadAction;
 import consulo.it.CodeInsightTestFixture;
 import consulo.it.HeadlessProjectExtension;
 import consulo.language.psi.PsiElement;
+import consulo.language.psi.PsiFile;
 import consulo.language.psi.PsiNamedElement;
 import consulo.language.psi.PsiReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -211,6 +214,104 @@ public class AmbientModuleResolveTest {
             "const json = require('json');\nconst assets = json.parse('[]');\nconst binary = assets && assets[0] && assets[0].binary;\n"
                 + "const archive = binary && binary.pack<caret>age;\n");
         assertEquals("any.js", ReadAction.compute(() -> target.getContainingFile().getName()));
+    }
+
+    // the globals of @types/node: declared in a global block of a module declared by name
+    private static final String NODE_GLOBALS = """
+        declare module "url" {
+            class URL {
+                constructor(input: string);
+                readonly host: string;
+            }
+            import { URL as _URL } from "url";
+            global {
+                interface URL extends _URL {}
+                var URL: typeof globalThis extends {
+                    onmessage: any;
+                    URL: infer T;
+                } ? T
+                    : typeof _URL;
+            }
+        }
+        declare module "process" {
+            global {
+                var process: NodeJS.Process;
+                namespace NodeJS {
+                    interface Process {
+                        readonly platform: string;
+                    }
+                }
+            }
+            export = process;
+        }
+        """;
+
+    /**
+     * A global of a global block of a module declared by name: process of @types/node.
+     */
+    @Test
+    public void testGlobalOfModuleGlobalBlock(CodeInsightTestFixture fixture) throws Exception {
+        addLibrary(fixture, NODE_GLOBALS);
+        assertNamed(resolve(fixture, "global.js", "const p = proc<caret>ess.platform;\n"), "process", "globals.d.ts");
+        assertNamed(resolve(fixture, "member.js", "const p = process.platfo<caret>rm;\n"), "platform", "globals.d.ts");
+    }
+
+    /**
+     * new URL() of the global URL of @types/node: the class of the module through the global interface.
+     */
+    @Test
+    public void testConstructedGlobalOfModule(CodeInsightTestFixture fixture) throws Exception {
+        addLibrary(fixture, NODE_GLOBALS);
+        PsiElement url = resolve(fixture, "url.js", "const u = new U<caret>RL('a');\n");
+        assertEquals("globals.d.ts", ReadAction.compute(() -> url.getContainingFile().getName()));
+        assertNamed(resolve(fixture, "host.js", "const h = new URL('a').ho<caret>st;\n"), "host", "globals.d.ts");
+    }
+
+    /**
+     * The declaration file as a library of the module (its directory a root of the declarations), like @types/node of the
+     * Node.js bundle: the globals of the JavaScript resolve are the ones of the libraries
+     */
+    private static void addLibrary(CodeInsightTestFixture fixture, String text) throws Exception {
+        PsiFile file = fixture.addFileToProject("library/globals.d.ts", text);
+        String url = ReadAction.compute(() -> file.getVirtualFile().getParent().getUrl());
+        WebModules.setDeclarations(fixture.getModule(), "library", List.of(url));
+    }
+
+    /**
+     * export = of a typed value: const path: path.PlatformPath; export = path - path.join of PlatformPath.
+     */
+    @Test
+    public void testMemberOfExportedTypedValue(CodeInsightTestFixture fixture) throws Exception {
+        fixture.addFileToProject(SRC + "types/path.d.ts", """
+            declare module "path" {
+                namespace path {
+                    interface PlatformPath {
+                        join(...paths: string[]): string;
+                        readonly sep: "\\\\" | "/";
+                    }
+                }
+                const path: path.PlatformPath;
+                export = path;
+            }
+            """);
+        assertNamed(resolve(fixture, "path.js", "const path = require('path');\nconst p = path.jo<caret>in('a', 'b');\n"), "join", "path.d.ts");
+    }
+
+    /**
+     * A member of an enum of a module: vscode.ProgressLocation.Notification.
+     */
+    @Test
+    public void testEnumMemberOfModule(CodeInsightTestFixture fixture) throws Exception {
+        fixture.addFileToProject(SRC + "types/enum.d.ts", """
+            declare module 'vscode' {
+                export enum ProgressLocation {
+                    SourceControl = 1,
+                    Notification = 15
+                }
+            }
+            """);
+        assertNamed(resolve(fixture, "enum.js", "const vscode = require('vscode');\nconst l = vscode.ProgressLocation.Notifi<caret>cation;\n"),
+            "Notification", "enum.d.ts");
     }
 
     private static PsiElement resolve(CodeInsightTestFixture fixture, String fileName, String text) throws Exception {

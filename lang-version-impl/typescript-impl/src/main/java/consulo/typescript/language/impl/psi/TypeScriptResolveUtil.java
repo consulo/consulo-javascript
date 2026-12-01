@@ -225,13 +225,22 @@ public final class TypeScriptResolveUtil {
         // interface HTMLElement extends Element of a global declaration file: the names of the stub, the global types
         PsiFile file = jsClass.getContainingFile();
         if (getGreenStub(extendsList) != null && file != null && TypeScriptModuleUtil.isGlobalDeclaration(jsClass)) {
+            boolean unresolved = false;
             for (String name : extendsList.getReferenceTexts()) {
                 JSClass superClass = findGlobalType(jsClass, name);
                 if (superClass != null) {
                     result.add(superClass);
                 }
+                else {
+                    unresolved = true;
+                }
             }
-            return result;
+            // a name that isn't a global type: of the declaring scope (interface URL extends _URL in the global block of
+            // declare module "url", _URL imported there) - by the references of the list
+            if (!unresolved) {
+                return result;
+            }
+            result.clear();
         }
         for (JSReferenceExpression reference : extendsList.getExpressions()) {
             if (reference.resolve() instanceof JSClass superClass) {
@@ -393,12 +402,17 @@ public final class TypeScriptResolveUtil {
     private static boolean isTopLevel(PsiElement declaration) {
         StubElement<?> stub = getGreenStub(declaration);
         if (stub != null) {
+            StubElement<?> owner = stub;
             StubElement<?> parent = stub.getParentStub();
             // a variable: its var statement
             if (parent != null && parent.getStubType() == TypeScriptStubElementTypes.VAR_STATEMENT) {
+                owner = parent;
                 parent = parent.getParentStub();
             }
-            return parent instanceof PsiFileStub;
+            // also a global of the global block of a module declared by name: under the stub of the module, not its member
+            return parent instanceof PsiFileStub
+                || parent != null && parent.getStubType() == TypeScriptStubElementTypes.NAMESPACE_DECLARATION
+                && !TypeScriptStubElementTypes.isNamespaceMember(owner);
         }
         ASTNode node = declaration.getNode();
         ASTNode statement = node.getElementType() == TypeScriptStubElementTypes.VARIABLE_DECLARATION ? node.getTreeParent() : node;
@@ -521,7 +535,10 @@ public final class TypeScriptResolveUtil {
     private static JSClass resolveReturnTypeClass(JSFunction function) {
         String typeName = getTypeName(function.getReturnTypeString());
         if (getGreenStub(function) != null && TypeScriptModuleUtil.isGlobalDeclaration(function)) {
-            return findDeclaredType(function, typeName);
+            JSClass byStub = findDeclaredType(function, typeName);
+            if (byStub != null || typeName == null || typeName.indexOf('.') < 0) {
+                return byStub;
+            }
         }
         ASTNode annotation = function.getNode().findChildByType(TypeScriptTypes.TYPE_ANNOTATION);
         JSClass byReference = annotation == null ? null : resolveTypeClass(annotation.findChildByType(TypeScriptTypes.TYPE_REFERENCE));
@@ -669,7 +686,13 @@ public final class TypeScriptResolveUtil {
         // a declaration of a global declaration file (document: Document): the type text of its stub, a global type
         PsiFile file = variable.getContainingFile();
         if (getGreenStub(variable) != null && file != null && TypeScriptModuleUtil.isGlobalDeclaration(variable)) {
-            return findDeclaredType(variable, getTypeName(variable.getTypeString()));
+            String typeName = getTypeName(variable.getTypeString());
+            JSClass byStub = findDeclaredType(variable, typeName);
+            // a qualified type the stub doesn't resolve (path.PlatformPath of a module declared by name): its reference,
+            // by the AST - a simple name is the stub's answer (the AST of lib.dom.d.ts isn't loaded)
+            if (byStub != null || typeName == null || typeName.indexOf('.') < 0) {
+                return byStub;
+            }
         }
         ASTNode annotation = variable.getNode().findChildByType(TypeScriptTypes.TYPE_ANNOTATION);
         if (annotation == null) {
@@ -1098,11 +1121,26 @@ public final class TypeScriptResolveUtil {
         StringBuilder result = new StringBuilder(name);
         for (PsiElement parent = PsiTreeUtil.getStubOrPsiParent(declaration); parent != null && !(parent instanceof PsiFile);
              parent = PsiTreeUtil.getStubOrPsiParent(parent)) {
+            // global { ... } of a module declared by name: its declarations are global, not of the module
+            if (isGlobalAugmentation(parent)) {
+                break;
+            }
             if (parent instanceof JSClass namespace && isNamespace(namespace) && namespace.getName() != null) {
                 result.insert(0, namespace.getName() + ".");
             }
         }
         return result.toString();
+    }
+
+    /**
+     * {@code declare global { ... }}, {@code global { ... }} of a module: never stubbed, an element of the AST
+     */
+    private static boolean isGlobalAugmentation(PsiElement element) {
+        if (element instanceof StubBasedPsiElementBase<?>) {
+            return false;
+        }
+        ASTNode node = element.getNode();
+        return node != null && node.getElementType() == TypeScriptTypes.AMBIENT_DECLARATION && node.findChildByType(TypeScriptTypes.GLOBAL_KEYWORD) != null;
     }
 
     /**

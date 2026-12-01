@@ -7,6 +7,7 @@ import com.intellij.lang.javascript.psi.JSVarStatement;
 import com.intellij.lang.javascript.psi.JSVariable;
 import com.intellij.lang.javascript.JSTokenTypes;
 import com.intellij.lang.javascript.psi.stubs.JSClassStub;
+import com.intellij.lang.javascript.psi.stubs.JSQualifiedStub;
 import com.intellij.lang.javascript.psi.stubs.JSFunctionStub;
 import com.intellij.lang.javascript.psi.stubs.JSReferenceListStub;
 import com.intellij.lang.javascript.psi.stubs.JSVarStatementStub;
@@ -468,9 +469,24 @@ public interface TypeScriptStubElementTypes {
         return type == INTERFACE_DECLARATION || type == CLASS_DECLARATION;
     }
 
-    static boolean isNamespaceMember(StubElement<?> stub) {
+    public static boolean isNamespaceMember(StubElement<?> stub) {
         StubElement<?> parent = stub.getParentStub();
-        return parent != null && parent.getStubType() == NAMESPACE_DECLARATION;
+        return parent != null && parent.getStubType() == NAMESPACE_DECLARATION && !isGlobalOfModule(stub, parent);
+    }
+
+    /**
+     * A declaration of the global block of a module declared by name ({@code var URL} of
+     * {@code declare module "url" { global { ... } }}): under the stub of the module, but qualified by no namespace
+     */
+    private static boolean isGlobalOfModule(StubElement<?> stub, StubElement<?> parent) {
+        String moduleName = parent instanceof JSClassStub namespace ? namespace.getName() : null;
+        if (moduleName == null || moduleName.isEmpty() || (moduleName.charAt(0) != '"' && moduleName.charAt(0) != '\'')) {
+            return false;
+        }
+        // a var statement: by its first variable
+        StubElement<?> named = stub instanceof JSQualifiedStub<?> ? stub : stub.getChildrenStubs().isEmpty() ? null : stub.getChildrenStubs().get(0);
+        String qualifiedName = named instanceof JSQualifiedStub<?> qualified ? qualified.getQualifiedName() : null;
+        return qualifiedName != null && qualifiedName.indexOf('.') < 0;
     }
 
     private static boolean isInterfaceMember(ASTNode node) {
@@ -510,6 +526,10 @@ public interface TypeScriptStubElementTypes {
             || parent.getElementType() == TypeScriptTypes.AMBIENT_DECLARATION
             || parent.getElementType() == TypeScriptTypes.EXPORT_DEFAULT_ASSIGNMENT
             || isGlobalAugmentationBlock(parent))) {
+            // the global block of a module declared by name (declare module "url" { global { ... } }): global too
+            if (isGlobalAugmentationBlock(parent)) {
+                return true;
+            }
             parent = parent.getTreeParent();
         }
         return parent != null && parent.getElementType() instanceof IFileElementType;

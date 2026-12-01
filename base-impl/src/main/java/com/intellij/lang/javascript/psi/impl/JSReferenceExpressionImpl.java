@@ -45,6 +45,7 @@ import consulo.xml.language.psi.XmlFile;
 import consulo.xml.language.psi.XmlToken;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -485,6 +486,13 @@ public class JSReferenceExpressionImpl extends JSExpressionImpl implements JSRef
             }
 
             ResolveResult[] results = processor.getResultsAsResolveResults();
+            if (results.length == 0 && qualifier instanceof JSThisExpression) {
+                // a field of a class assigned in its constructor or a method: this.log = log
+                List<PsiElement> fields = findThisAssignments(referencedName);
+                if (!fields.isEmpty()) {
+                    return PsiElementResolveResult.createResults(fields);
+                }
+            }
             if (results.length == 0) {
                 // the type by the declarations of another language: output.destroy() of
                 // const output = fs.createWriteStream(file) - the WriteStream of @types/node; more exact than a guess of
@@ -510,6 +518,29 @@ public class JSReferenceExpressionImpl extends JSExpressionImpl implements JSRef
             }
             return results;
         }
+    }
+
+    /**
+     * The assignments {@code this.name = ...} of the class around the reference: the fields of a JavaScript class
+     */
+    @RequiredReadAction
+    private List<PsiElement> findThisAssignments(String name) {
+        JSClass jsClass = PsiTreeUtil.getParentOfType(this, JSClass.class);
+        if (jsClass == null) {
+            return List.of();
+        }
+        List<PsiElement> result = new ArrayList<>();
+        for (JSAssignmentExpression assignment : PsiTreeUtil.findChildrenOfType(jsClass, JSAssignmentExpression.class)) {
+            JSExpression target = assignment.getLOperand();
+            if (target instanceof JSDefinitionExpression definition) {
+                target = definition.getExpression();
+            }
+            if (target instanceof JSReferenceExpression reference && reference.getQualifier() instanceof JSThisExpression
+                && name.equals(reference.getReferencedName()) && PsiTreeUtil.getParentOfType(reference, JSClass.class) == jsClass) {
+                result.add(assignment.getLOperand());
+            }
+        }
+        return result;
     }
 
     @RequiredReadAction

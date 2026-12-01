@@ -108,7 +108,7 @@ public class TypeScriptAmbientModules implements JavaScriptModuleDeclarations {
      */
     public static @Nullable String getModuleName(PsiElement element) {
         // by the stub (the quoted name of the namespace): the AST of a declaration file isn't loaded to tell
-        if (element.getLanguage() != TypeScriptLanguage.INSTANCE) {
+        if (!isTypeScript(element)) {
             return null;
         }
         if (element instanceof StubBasedPsiElementBase<?> stubBased) {
@@ -152,6 +152,15 @@ public class TypeScriptAmbientModules implements JavaScriptModuleDeclarations {
         return node != null ? node.getElementType() : null;
     }
 
+    /**
+     * An element of a TypeScript file: by the file, some elements of TypeScript (an enum) report the language they're
+     * a dialect of
+     */
+    public static boolean isTypeScript(PsiElement element) {
+        PsiFile file = element.getContainingFile();
+        return file != null && file.getLanguage() == TypeScriptLanguage.INSTANCE;
+    }
+
     public static boolean isAmbientModule(PsiElement element) {
         return getModuleName(element) != null;
     }
@@ -162,7 +171,7 @@ public class TypeScriptAmbientModules implements JavaScriptModuleDeclarations {
      */
     @RequiredReadAction
     public static boolean isModuleContainer(PsiElement element) {
-        if (element.getLanguage() != TypeScriptLanguage.INSTANCE) {
+        if (!isTypeScript(element)) {
             return false;
         }
         IElementType type = element instanceof StubBasedPsiElementBase<?> stubBased ? getElementType(stubBased)

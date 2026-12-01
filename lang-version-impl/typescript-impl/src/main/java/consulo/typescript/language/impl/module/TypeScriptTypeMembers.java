@@ -62,7 +62,7 @@ public class TypeScriptTypeMembers implements JavaScriptTypeMembers {
     public List<PsiElement> findMembers(JSExpression qualifier, String name) {
         JSClass jsClass = evaluateClass(qualifier);
         // a class of TypeScript only: the types of JavaScript are its own resolve
-        if (jsClass == null || jsClass.getLanguage() != TypeScriptLanguage.INSTANCE) {
+        if (jsClass == null || !TypeScriptAmbientModules.isTypeScript(jsClass)) {
             return List.of();
         }
         List<PsiElement> members = TypeScriptResolveUtil.findMembers(jsClass, name);
@@ -84,7 +84,7 @@ public class TypeScriptTypeMembers implements JavaScriptTypeMembers {
                 PsiElement target = result.getElement();
                 if (target != null && !(target instanceof JSClass)) {
                     JSClass jsClass = TypeScriptResolveUtil.evaluateClass(target, new HashSet<>());
-                    if (jsClass != null && jsClass.getLanguage() == TypeScriptLanguage.INSTANCE) {
+                    if (jsClass != null && TypeScriptAmbientModules.isTypeScript(jsClass)) {
                         return jsClass;
                     }
                 }
@@ -149,7 +149,7 @@ public class TypeScriptTypeMembers implements JavaScriptTypeMembers {
                 return false;
             }
             for (ResolveResult result : method.multiResolve(false)) {
-                if (result.getElement() instanceof JSFunction function && function.getLanguage() == TypeScriptLanguage.INSTANCE
+                if (result.getElement() instanceof JSFunction function && TypeScriptAmbientModules.isTypeScript(function)
                     && ANY.equals(function.getReturnTypeString())) {
                     return true;
                 }
@@ -165,7 +165,7 @@ public class TypeScriptTypeMembers implements JavaScriptTypeMembers {
             return target instanceof JSVariable && isAny(target, visited);
         }
         if (element instanceof JSVariable variable) {
-            if (variable.getLanguage() == TypeScriptLanguage.INSTANCE && ANY.equals(TypeScriptResolveUtil.getTypeAnnotationText(variable))) {
+            if (TypeScriptAmbientModules.isTypeScript(variable) && ANY.equals(TypeScriptResolveUtil.getTypeAnnotationText(variable))) {
                 return true;
             }
             return isAny(variable.getInitializer(), visited);

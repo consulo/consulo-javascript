@@ -97,6 +97,11 @@ public class JSBinaryExpressionImpl extends JSExpressionImpl implements JSBinary
             JSExpression loperand = getLOperand();
             JSExpression roperand = getROperand();
 
+            // the walk up from an operand (x => y += x.length): the definitions are for the code after the assignment, the
+            // walk goes on to the scopes around
+            if (lastParent != null && (lastParent == loperand || lastParent == roperand)) {
+                return true;
+            }
             if (loperand != null) {
                 return loperand.processDeclarations(processor, state, lastParent, place)
                     && (roperand == null || roperand.processDeclarations(processor, state, lastParent, place));

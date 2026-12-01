@@ -54,7 +54,8 @@ public class FunctionParsing extends Parsing {
 
         // Function name
 
-        if (!expressionContext) {
+        // function get name() of an accessor (ECMAScript 4); function get(key) is a function named get
+        if (!expressionContext && isIdentifierName(builder, builder.lookAhead(1))) {
             if (isContextKeyword(builder, JSTokenTypes.GET_KEYWORD)) {
                 advanceContextKeyword(builder, JSTokenTypes.GET_KEYWORD);
             }

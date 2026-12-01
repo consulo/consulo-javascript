@@ -407,10 +407,17 @@ public final class TypeScriptModuleUtil {
                         result.addAll(entities);
                     }
                     else {
-                        // export = express: the members of namespace express are the named exports
+                        // export = express: the members of namespace express are the named exports; of a typed value
+                        // (const path: path.PlatformPath; export = path) the members of its type
                         for (PsiElement entity : entities) {
                             if (entity instanceof JSClass namespace && TypeScriptResolveUtil.isNamespace(namespace)) {
                                 result.addAll(TypeScriptResolveUtil.findMembers(namespace, name));
+                            }
+                            else if (entity instanceof JSVariable variable) {
+                                JSClass type = TypeScriptResolveUtil.evaluateClass(variable, new HashSet<>());
+                                if (type != null) {
+                                    result.addAll(TypeScriptResolveUtil.findMembers(type, name));
+                                }
                             }
                         }
                     }

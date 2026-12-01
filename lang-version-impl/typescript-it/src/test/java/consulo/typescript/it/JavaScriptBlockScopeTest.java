@@ -49,6 +49,40 @@ public class JavaScriptBlockScopeTest {
         PredefinedLibraryResolveTest.resolve(fixture, "js", "function f() {\n  { var inner = 1; }\n  return inn<caret>er;\n}\n");
     }
 
+    /**
+     * The parameters of a method of an object literal: a plain one, an async one with a computed name.
+     */
+    @Test
+    public void testObjectLiteralMethodParameters(CodeInsightTestFixture fixture) throws Exception {
+        String plain = "const o = {\n  provide(document, position) {\n    return posi<caret>tion;\n  }\n};\n";
+        PsiElement target = PredefinedLibraryResolveTest.resolve(fixture, "js", plain);
+        assertEquals(plain.indexOf("position)"), ReadAction.compute(target::getTextOffset));
+
+        String computed = "const name = 'p';\nconst o = {\n  async [name](document, position) {\n    return posi<caret>tion;\n  }\n};\n";
+        target = PredefinedLibraryResolveTest.resolve(fixture, "js", computed);
+        assertEquals(computed.indexOf("position)"), ReadAction.compute(target::getTextOffset));
+    }
+
+    /**
+     * A function named like a contextual keyword (get, set, of): its name is an identifier.
+     */
+    @Test
+    public void testFunctionNamedGet(CodeInsightTestFixture fixture) throws Exception {
+        String text = "function get(key) {\n  return key;\n}\nconst v = ge<caret>t('a');\n";
+        PsiElement target = PredefinedLibraryResolveTest.resolve(fixture, "js", text);
+        assertEquals(text.indexOf("get(key)"), ReadAction.compute(target::getTextOffset));
+    }
+
+    /**
+     * The parameter of an arrow function without parentheses: data => data.length.
+     */
+    @Test
+    public void testArrowParameterWithoutParentheses(CodeInsightTestFixture fixture) throws Exception {
+        String text = "const lengths = ['a'].map(data => da<caret>ta.length);\n";
+        PsiElement target = PredefinedLibraryResolveTest.resolve(fixture, "js", text);
+        assertEquals(text.indexOf("data =>"), ReadAction.compute(target::getTextOffset));
+    }
+
     private static void assertUnresolved(CodeInsightTestFixture fixture, String text) throws Exception {
         fixture.configureByText("app" + Integer.toHexString(text.hashCode()) + ".js", text);
         PsiReference reference = fixture.getReferenceAtCaretPositionWithAssertion();

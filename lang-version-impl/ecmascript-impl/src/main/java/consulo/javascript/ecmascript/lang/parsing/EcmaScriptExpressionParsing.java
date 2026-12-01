@@ -227,11 +227,31 @@ public class EcmaScriptExpressionParsing extends ExpressionParsing<EcmaScriptPar
 
     @Override
     protected void parseProperty(PsiBuilder builder) {
-        IElementType nameTokenType = builder.getTokenType();
         PsiBuilder.Marker propertyMark = builder.mark();
 
         IElementType isSetterOrGetterType = null;
+        // async m() {}, async *m() {}, *m() {}, async [name]() {}, get [name]() {} - a prefix of a method; a prefix
+        // word followed by : ( , } = is the name itself (async: 1, get() {})
+        boolean method = false;
+        if (isContextKeyword(builder, JSTokenTypes.ASYNC_KEYWORD) && isMethodNameStart(builder.lookAhead(1))) {
+            advanceContextKeyword(builder, JSTokenTypes.ASYNC_KEYWORD);
+            method = true;
+        }
+        // * of a generator: lexed as the E4X wildcard name (ANY_IDENTIFIER) where an expression may start
+        if ((builder.getTokenType() == JSTokenTypes.MULT || builder.getTokenType() == JSTokenTypes.ANY_IDENTIFIER)
+            && isMethodNameStart(builder.lookAhead(1))) {
+            builder.advanceLexer();
+            method = true;
+        }
+        if (!method) {
+            IElementType setOrGetToken = isContextKeyword(builder, JSTokenTypes.GET_SET_TOKEN_SET);
+            if (setOrGetToken != null && isMethodNameStart(builder.lookAhead(1))) {
+                isSetterOrGetterType = setOrGetToken;
+                advanceContextKeyword(builder, isSetterOrGetterType);
+            }
+        }
 
+        IElementType nameTokenType = builder.getTokenType();
         if (nameTokenType == JSTokenTypes.LBRACKET) {
             PsiBuilder.Marker mark = builder.mark();
             builder.advanceLexer();
@@ -243,37 +263,12 @@ public class EcmaScriptExpressionParsing extends ExpressionParsing<EcmaScriptPar
             if (isNotPropertyStart(builder, nameTokenType)) {
                 builder.error(JavaScriptLocalize.javascriptParserMessageExpectedIdentifierStringLiteralOrNumericLiteral());
             }
-
-            // async m() {} / async *m() {}
-            if (isContextKeyword(builder, JSTokenTypes.ASYNC_KEYWORD)
-                && (builder.lookAhead(1) == JSTokenTypes.MULT || builder.lookAhead(1) == JSTokenTypes.IDENTIFIER)
-                && (builder.lookAhead(2) == JSTokenTypes.LPAR || builder.lookAhead(1) == JSTokenTypes.MULT)) {
-                advanceContextKeyword(builder, JSTokenTypes.ASYNC_KEYWORD);
-                if (builder.getTokenType() == JSTokenTypes.MULT) {
-                    builder.advanceLexer();
-                }
-                nameTokenType = builder.getTokenType();
-            }
-
-            IElementType setOrGetToken = isContextKeyword(builder, JSTokenTypes.GET_SET_TOKEN_SET);
-
-            if (setOrGetToken != null && builder.lookAhead(1) == JSTokenTypes.IDENTIFIER) {
-                isSetterOrGetterType = setOrGetToken;
-
-                advanceContextKeyword(builder, isSetterOrGetterType);
-            }
-            else {
-                // just advance identifier
-                builder.advanceLexer();
-            }
+            builder.advanceLexer();
         }
 
         IElementType doneElement = JSElementTypes.PROPERTY;
 
         if (isSetterOrGetterType != null) {
-            // advance name - see isSetterOrGetterType set
-            builder.advanceLexer();
-
             getFunctionParsing().parseParameterList(builder);
 
             getStatementParsing().parseFunctionBody(builder);
@@ -283,7 +278,7 @@ public class EcmaScriptExpressionParsing extends ExpressionParsing<EcmaScriptPar
         else {
             IElementType nextTokenType = builder.getTokenType();
             // we finished property
-            if ((nextTokenType == JSTokenTypes.COMMA || nextTokenType == JSTokenTypes.RBRACE) && nameTokenType == JSTokenTypes.IDENTIFIER) {
+            if (!method && (nextTokenType == JSTokenTypes.COMMA || nextTokenType == JSTokenTypes.RBRACE) && nameTokenType == JSTokenTypes.IDENTIFIER) {
                 propertyMark.rollbackTo(); // rollback it
 
                 propertyMark = builder.mark();
@@ -313,8 +308,18 @@ public class EcmaScriptExpressionParsing extends ExpressionParsing<EcmaScriptPar
         propertyMark.done(doneElement);
     }
 
+    /**
+     * The token after a prefix word (async, get, set) starts the name of a method: not the end of a property named so
+     */
+    private static boolean isMethodNameStart(@Nullable IElementType next) {
+        return next != null && next != JSTokenTypes.COLON && next != JSTokenTypes.LPAR && next != JSTokenTypes.COMMA
+            && next != JSTokenTypes.RBRACE && next != JSTokenTypes.EQ && next != JSTokenTypes.SEMICOLON && next != JSTokenTypes.RPAR;
+    }
+
     @Override
     public boolean isNotPropertyStart(PsiBuilder builder, IElementType elementType) {
-        return super.isNotPropertyStart(builder, elementType) && elementType != JSTokenTypes.LBRACKET;
+        // [name]() {}, *gen() {}
+        return super.isNotPropertyStart(builder, elementType) && elementType != JSTokenTypes.LBRACKET && elementType != JSTokenTypes.MULT
+            && elementType != JSTokenTypes.ANY_IDENTIFIER;
     }
 }
