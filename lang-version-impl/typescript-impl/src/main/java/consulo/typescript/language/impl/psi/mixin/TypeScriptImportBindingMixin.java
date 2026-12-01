@@ -72,7 +72,7 @@ public class TypeScriptImportBindingMixin extends TypeScriptElementImpl implemen
      */
     @Nullable
     @RequiredReadAction
-    public PsiFile resolveModule() {
+    public PsiElement resolveModule() {
         PsiElement declaration = getParent();
         while (declaration != null && declaration.getNode().getElementType() != TypeScriptTypes.IMPORT_DECLARATION) {
             declaration = declaration.getParent();
@@ -86,7 +86,7 @@ public class TypeScriptImportBindingMixin extends TypeScriptElementImpl implemen
      */
     @RequiredReadAction
     public List<PsiElement> resolveTargets() {
-        PsiFile module = resolveModule();
+        PsiElement module = resolveModule();
         if (module == null) {
             return List.of();
         }

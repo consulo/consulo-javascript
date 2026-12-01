@@ -62,6 +62,35 @@ public final class JavaScriptModuleResolution {
     }
 
     /**
+     * The module of a specifier: its file, else its declaration in another file ({@code declare module "fs" { ... }},
+     * {@link JavaScriptModuleDeclarations}) - a package name only.
+     *
+     * @return the file or the declaration of the module, {@code null} if none is known
+     */
+    @RequiredReadAction
+    public static @Nullable PsiElement resolveModule(PsiElement context, String specifier, JavaScriptModuleRequest.Kind kind) {
+        PsiFile file = resolve(context, specifier, kind);
+        return file != null ? file : findDeclaredModule(context, specifier);
+    }
+
+    /**
+     * The declaration of a module in another file by its name ({@code declare module "fs" { ... }}); none for a path.
+     */
+    @RequiredReadAction
+    public static @Nullable PsiElement findDeclaredModule(PsiElement context, String specifier) {
+        if (specifier.isEmpty() || specifier.startsWith(".") || specifier.startsWith("/")) {
+            return null;
+        }
+        for (JavaScriptModuleDeclarations declarations : Application.get().getExtensionList(JavaScriptModuleDeclarations.class)) {
+            PsiElement module = declarations.findModule(context, specifier);
+            if (module != null) {
+                return module;
+            }
+        }
+        return null;
+    }
+
+    /**
      * @return the PSI file of the module, {@code null} if no resolver knows it
      */
     @RequiredReadAction

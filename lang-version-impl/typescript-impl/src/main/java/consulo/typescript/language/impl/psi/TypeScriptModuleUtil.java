@@ -24,6 +24,7 @@ import consulo.language.psi.PsiNamedElement;
 import consulo.language.psi.ResolveResult;
 import consulo.language.psi.resolve.ResolveState;
 import consulo.language.psi.stub.StubElement;
+import consulo.typescript.language.impl.module.TypeScriptAmbientModules;
 import consulo.typescript.language.impl.stub.TypeScriptFileStub;
 import consulo.typescript.language.psi.TypeScriptTypes;
 import consulo.virtualFileSystem.VirtualFile;
@@ -206,7 +207,7 @@ public final class TypeScriptModuleUtil {
      */
     @Nullable
     @RequiredReadAction
-    public static PsiFile resolveModule(PsiElement context, String specifier) {
+    public static PsiElement resolveModule(PsiElement context, String specifier) {
         // the module resolvers (relative paths; npm packages: exports conditions, @types, workspace packages), then the
         // node_modules packages of TypeScript itself
         PsiFile byResolver = JavaScriptModuleResolution.resolve(context, specifier, JavaScriptModuleRequest.Kind.TYPES);
@@ -216,11 +217,16 @@ public final class TypeScriptModuleUtil {
         PsiFile containingFile = context.getContainingFile().getOriginalFile();
         VirtualFile file = containingFile.getVirtualFile();
         VirtualFile directory = file != null ? file.getParent() : null;
-        if (directory == null || specifier.startsWith(".") || specifier.startsWith("/")) {
+        if (specifier.startsWith(".") || specifier.startsWith("/")) {
             return null;
         }
+        if (directory == null) {
+            return JavaScriptModuleResolution.findDeclaredModule(context, specifier);
+        }
         VirtualFile resolved = findPackage(directory, specifier);
-        return resolved != null ? PsiManager.getInstance(context.getProject()).findFile(resolved) : null;
+        PsiFile packageFile = resolved != null ? PsiManager.getInstance(context.getProject()).findFile(resolved) : null;
+        // no file: a module declared by name in a declaration file (declare module "fs" { ... } of @types/node)
+        return packageFile != null ? packageFile : JavaScriptModuleResolution.findDeclaredModule(context, specifier);
     }
 
     @Nullable
@@ -314,8 +320,25 @@ public final class TypeScriptModuleUtil {
      * re-exports into modules of any language.
      */
     @RequiredReadAction
-    public static List<PsiElement> findExports(PsiFile module, String name) {
-        return JavaScriptModuleExports.findExports(module, name);
+    public static List<PsiElement> findExports(PsiElement module, String name) {
+        return JavaScriptModuleExports.findModuleExports(module, name);
+    }
+
+    /**
+     * The exports of a module - a file (by its stub) or a module declared by name ({@code declare module "fs" { ... }},
+     * by its AST).
+     */
+    @RequiredReadAction
+    public static List<JSModuleExport> getModuleExports(PsiElement module) {
+        return module instanceof PsiFile file ? getExports(file) : getExportsByStatements(getStatements(module));
+    }
+
+    /**
+     * The statements of a module: of the file, of the block of a module declared by name
+     */
+    @RequiredReadAction
+    public static List<PsiElement> getStatements(PsiElement module) {
+        return module instanceof PsiFile file ? getTopLevelStatements(file) : TypeScriptAmbientModules.getStatements(module);
     }
 
     /**
@@ -332,8 +355,10 @@ public final class TypeScriptModuleUtil {
      * Adds the declarations a TypeScript module exports under a name ({@link TypeScriptModuleExports}).
      */
     @RequiredReadAction
-    public static void collectExports(PsiFile module, String name, List<PsiElement> result, Set<JavaScriptModuleExports.Visit> visited) {
-        for (JSModuleExport export : getExports(module)) {
+    public static void collectExports(PsiElement module, String name, List<PsiElement> result, Set<JavaScriptModuleExports.Visit> visited) {
+        int before = result.size();
+        List<JSModuleExport> exports = getModuleExports(module);
+        for (JSModuleExport export : exports) {
             switch (export.kind()) {
                 case LOCAL -> {
                     if (name.equals(export.name())) {
@@ -348,21 +373,21 @@ public final class TypeScriptModuleUtil {
                 }
                 case REEXPORT -> {
                     String localName = export.localName();
-                    PsiFile target = name.equals(export.name()) && localName != null ? resolveModule(module, export.specifier()) : null;
+                    PsiElement target = name.equals(export.name()) && localName != null ? resolveModuleOf(module, export.specifier()) : null;
                     if (target != null) {
                         if (NAMESPACE_EXPORT.equals(localName)) {
                             result.add(target);
                         }
                         else {
-                            JavaScriptModuleExports.collect(target, localName, result, visited);
+                            JavaScriptModuleExports.collectModule(target, localName, result, visited);
                         }
                     }
                 }
                 case STAR -> {
                     // export * from './x' re-exports the named exports, not the default one
-                    PsiFile target = DEFAULT_EXPORT.equals(name) ? null : resolveModule(module, export.specifier());
+                    PsiElement target = DEFAULT_EXPORT.equals(name) ? null : resolveModuleOf(module, export.specifier());
                     if (target != null) {
-                        JavaScriptModuleExports.collect(target, name, result, visited);
+                        JavaScriptModuleExports.collectModule(target, name, result, visited);
                     }
                 }
                 case EQUALS -> {
@@ -382,19 +407,24 @@ public final class TypeScriptModuleUtil {
                 }
             }
         }
+        // the declarations of a module declared by name are exported without export, unless it has `export =`
+        if (result.size() == before && !(module instanceof PsiFile) && !DEFAULT_EXPORT.equals(name)
+            && exports.stream().noneMatch(export -> export.kind() == JSModuleExport.Kind.EQUALS)) {
+            result.addAll(findTopLevelDeclarations(module, name));
+        }
     }
 
     @Nullable
-    private static PsiFile resolveModule(PsiFile module, @Nullable String specifier) {
-        return specifier == null ? null : resolveModule((PsiElement) module, specifier);
+    private static PsiElement resolveModuleOf(PsiElement module, @Nullable String specifier) {
+        return specifier == null ? null : resolveModule(module, specifier);
     }
 
     /**
      * An anonymous {@code export default <expression>}: the expression, from the AST (rare in declaration files).
      */
     @RequiredReadAction
-    private static void addDefaultExpression(PsiFile module, List<PsiElement> result) {
-        for (PsiElement statement : getTopLevelStatements(module)) {
+    private static void addDefaultExpression(PsiElement module, List<PsiElement> result) {
+        for (PsiElement statement : getStatements(module)) {
             if (statement.getNode().getElementType() == TypeScriptTypes.EXPORT_DEFAULT_ASSIGNMENT) {
                 PsiElement value = getDefaultValue(statement);
                 if (value != null) {
@@ -420,7 +450,14 @@ public final class TypeScriptModuleUtil {
      */
     @RequiredReadAction
     public static List<JSModuleExport> getExportsByTree(PsiFile file) {
-        List<PsiElement> statements = getTopLevelStatements(file);
+        return getExportsByStatements(getTopLevelStatements(file));
+    }
+
+    /**
+     * The exports of the statements of a module (a file, the block of a module declared by name), from the AST.
+     */
+    @RequiredReadAction
+    public static List<JSModuleExport> getExportsByStatements(List<PsiElement> statements) {
         // local name -> [the name in the other module, its specifier]
         Map<String, String[]> imports = new HashMap<>();
         for (PsiElement statement : statements) {
@@ -461,7 +498,7 @@ public final class TypeScriptModuleUtil {
         ASTNode namedExports = node.findChildByType(TypeScriptTypes.NAMED_EXPORTS);
         if (namedExports != null) {
             for (ASTNode exportSpecifier : namedExports.getChildren(TokenSet.create(TypeScriptTypes.EXPORT_SPECIFIER))) {
-                ASTNode[] identifiers = exportSpecifier.getChildren(TokenSet.create(JSTokenTypes.IDENTIFIER));
+                ASTNode[] identifiers = exportSpecifier.getChildren(TokenSet.create(JSTokenTypes.IDENTIFIER, JSTokenTypes.DEFAULT_KEYWORD));
                 if (identifiers.length == 0) {
                     continue;
                 }
@@ -548,6 +585,24 @@ public final class TypeScriptModuleUtil {
      * loaded.
      */
     @RequiredReadAction
+    public static List<PsiElement> findTopLevelDeclarations(PsiElement module, String name) {
+        if (module instanceof PsiFile file) {
+            return findTopLevelDeclarations(file, name);
+        }
+        List<PsiElement> result = new ArrayList<>();
+        ResolveProcessor processor = new ResolveProcessor(name, module);
+        for (PsiElement statement : getStatements(module)) {
+            statement.processDeclarations(processor, ResolveState.initial(), null, module);
+        }
+        for (ResolveResult resolveResult : processor.getResultsAsResolveResults()) {
+            if (resolveResult.getElement() instanceof PsiNamedElement element) {
+                result.add(element);
+            }
+        }
+        return result;
+    }
+
+    @RequiredReadAction
     public static List<PsiElement> findTopLevelDeclarations(PsiFile file, String name) {
         List<PsiElement> result = new ArrayList<>();
         StubElement<?> stub = getStub(file);
@@ -583,9 +638,9 @@ public final class TypeScriptModuleUtil {
      * Everything a module declares as its own named exports (completion of {@code ns.}); re-exports are not followed.
      */
     @RequiredReadAction
-    public static List<PsiElement> findAllExports(PsiFile module) {
+    public static List<PsiElement> findAllExports(PsiElement module) {
         List<PsiElement> result = new ArrayList<>();
-        for (JSModuleExport export : getExports(module)) {
+        for (JSModuleExport export : getModuleExports(module)) {
             String localName = export.localName();
             if (export.kind() == JSModuleExport.Kind.LOCAL && !DEFAULT_EXPORT.equals(export.name()) && localName != null) {
                 result.addAll(findTopLevelDeclarations(module, localName));

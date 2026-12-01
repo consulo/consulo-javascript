@@ -23,6 +23,7 @@ import com.intellij.lang.javascript.psi.resolve.*;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.access.RequiredWriteAction;
 import consulo.document.util.TextRange;
+import consulo.javascript.impl.module.resolve.JavaScriptModuleMembers;
 import consulo.javascript.lang.psi.impl.resolve.ResolveHelper;
 import consulo.javascript.language.JavaScriptFeature;
 import consulo.javascript.language.JavaScriptLanguage;
@@ -42,6 +43,7 @@ import consulo.xml.language.psi.XmlFile;
 import consulo.xml.language.psi.XmlToken;
 import org.jspecify.annotations.Nullable;
 
+import java.util.List;
 import java.util.Set;
 
 public class JSReferenceExpressionImpl extends JSExpressionImpl implements JSReferenceExpression, BindablePsiReference {
@@ -465,6 +467,14 @@ public class JSReferenceExpressionImpl extends JSExpressionImpl implements JSRef
             );
         }
         else {
+            // a member of a module: vscode.window of const vscode = require('vscode'), ns.member of import * as ns
+            if (qualifier instanceof JSReferenceExpression qualifierReference) {
+                List<PsiElement> members = JavaScriptModuleMembers.findMembers(qualifierReference, referencedName);
+                if (!members.isEmpty()) {
+                    return PsiElementResolveResult.createResults(members);
+                }
+            }
+
             MyTypeProcessor processor = new MyTypeProcessor(referencedName, features, this);
             BaseJSSymbolProcessor.doEvalForExpr(qualifier, containingFile, processor);
 

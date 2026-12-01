@@ -113,7 +113,12 @@ public class ES6ImportedBindingImpl extends JSElementImpl implements ES6Imported
                 return exports;
             }
         }
-        return List.of();
+        // no file: a module declared by name in a declaration file (declare module "fs" { ... })
+        PsiElement declared = JavaScriptModuleResolution.findDeclaredModule(this, specifier);
+        if (declared == null) {
+            return List.of();
+        }
+        return exportedName == null ? List.of(declared) : JavaScriptModuleExports.findModuleExports(declared, exportedName);
     }
 
     @RequiredReadAction

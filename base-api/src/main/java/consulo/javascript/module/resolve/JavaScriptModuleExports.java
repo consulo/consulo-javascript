@@ -31,9 +31,10 @@ public interface JavaScriptModuleExports {
     String DEFAULT_EXPORT = "default";
 
     /**
-     * A module looked up for a name (the cycles of re-exports).
+     * A module looked up for a name (the cycles of re-exports): a file, or a module declared in a file
+     * ({@link JavaScriptModuleDeclarations}).
      */
-    record Visit(PsiFile module, String name) {
+    record Visit(PsiElement module, String name) {
     }
 
     /**
@@ -47,6 +48,67 @@ public interface JavaScriptModuleExports {
      */
     @RequiredReadAction
     void collectExports(PsiFile module, String name, List<PsiElement> result, Set<Visit> visited);
+
+    /**
+     * Whether the module declared in a file ({@code declare module "fs" { ... }}, a namespace) is of this provider.
+     */
+    default boolean acceptsDeclaration(PsiElement module) {
+        return false;
+    }
+
+    /**
+     * Adds the declarations a module declared in a file exports under the name ({@link #acceptsDeclaration}).
+     */
+    @RequiredReadAction
+    default void collectDeclarationExports(PsiElement module, String name, List<PsiElement> result, Set<Visit> visited) {
+    }
+
+    /**
+     * Whether the element is a module with exports: a file, or a module declared in a file a provider accepts
+     * ({@link #acceptsDeclaration}).
+     */
+    static boolean isModule(PsiElement element) {
+        if (element instanceof PsiFile) {
+            return true;
+        }
+        for (JavaScriptModuleExports provider : Application.get().getExtensionList(JavaScriptModuleExports.class)) {
+            if (provider.acceptsDeclaration(element)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The declarations a module - a file or a module declared in a file - exports under a name.
+     */
+    @RequiredReadAction
+    static List<PsiElement> findModuleExports(PsiElement module, String name) {
+        List<PsiElement> result = new ArrayList<>();
+        collectModule(module, name, result, new HashSet<>());
+        return result;
+    }
+
+    /**
+     * Adds the exports of a module - a file or a module declared in a file - by its provider; once per module and name.
+     */
+    @RequiredReadAction
+    static void collectModule(PsiElement module, String name, List<PsiElement> result, Set<Visit> visited) {
+        if (module instanceof PsiFile file) {
+            collect(file, name, result, visited);
+            return;
+        }
+        if (!visited.add(new Visit(module, name))) {
+            return;
+        }
+        ProgressManager.checkCanceled();
+        for (JavaScriptModuleExports provider : Application.get().getExtensionList(JavaScriptModuleExports.class)) {
+            if (provider.acceptsDeclaration(module)) {
+                provider.collectDeclarationExports(module, name, result, visited);
+                return;
+            }
+        }
+    }
 
     /**
      * The declarations a module exports under a name ({@link #DEFAULT_EXPORT} for {@code export default}).

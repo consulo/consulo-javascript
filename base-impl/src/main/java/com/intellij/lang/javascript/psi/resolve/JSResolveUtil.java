@@ -2522,7 +2522,9 @@ public class JSResolveUtil {
                 @RequiredReadAction
                 public boolean execute(PsiElement element, ResolveState state) {
                     if (element instanceof JSFunction function) {
-                        if (OBJECT_CLASS_NAME.equals(((JSClass)findParent(function)).getQualifiedName()) || function.isConstructor()) {
+                        // a function of another container than a class (a property of a TypeScript object type) isn't one to implement
+                        if (!(findParent(function) instanceof JSClass owner)
+                            || OBJECT_CLASS_NAME.equals(owner.getQualifiedName()) || function.isConstructor()) {
                             return true;
                         }
                     }

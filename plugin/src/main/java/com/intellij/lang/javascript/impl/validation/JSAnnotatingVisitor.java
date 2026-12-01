@@ -27,6 +27,7 @@ import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.access.RequiredWriteAction;
 import consulo.codeEditor.Editor;
 import consulo.document.util.TextRange;
+import consulo.javascript.language.JavaScriptLanguage;
 import consulo.javascript.localize.JavaScriptLocalize;
 import consulo.javascript.psi.JSSimpleLiteralExpression;
 import consulo.javascript.psi.JavaScriptLambdaExpression;
@@ -207,7 +208,9 @@ public class JSAnnotatingVisitor extends JSElementVisitor implements Annotator {
             }
         }
 
-        if (withinImplements) {
+        // the bodies of the methods of an interface: of ECMAScript 4; TypeScript implements by structure, its declaration
+        // files have no bodies
+        if (withinImplements && jsClass.getLanguage() == JavaScriptLanguage.INSTANCE) {
             checkImplementedMethods(jsClass, myHolder);
         }
     }

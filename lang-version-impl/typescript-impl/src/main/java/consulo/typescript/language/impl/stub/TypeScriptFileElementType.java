@@ -41,8 +41,9 @@ public class TypeScriptFileElementType extends JSFileElementType {
      * 8: the exports written by the JavaScript file stub (JSModuleExport), before the TypeScript data
      * 9: the return types of generic functions without their type parameters (default, else constraint)
      * 10: the members of classes and interfaces in the member name index
+     * 11: export namespace, implements and extends of type references, import types, export of default
      */
-    private static final int STUB_VERSION = 10;
+    private static final int STUB_VERSION = 11;
 
     public TypeScriptFileElementType() {
         super(TypeScriptLanguage.INSTANCE);

@@ -25,7 +25,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The module of a specifier: {@code 'vue'} of {@code import ... from 'vue'}, {@code './util'} of
- * {@code require('./util')}. Resolved by the {@link JavaScriptModuleResolver}s.
+ * {@code require('./util')}. Resolved by the {@link JavaScriptModuleResolver}s to the file of the module, else to its
+ * declaration in another file ({@link JavaScriptModuleDeclarations}: {@code declare module "fs" { ... }}).
  *
  * @since 2026-10-31
  */
@@ -56,7 +57,7 @@ public class JavaScriptModuleReference extends PsiReferenceBase<PsiElement> {
     @RequiredReadAction
     @Override
     public @Nullable PsiElement resolve() {
-        return JavaScriptModuleResolution.resolve(getElement(), mySpecifier, myKind);
+        return JavaScriptModuleResolution.resolveModule(getElement(), mySpecifier, myKind);
     }
 
     @Override

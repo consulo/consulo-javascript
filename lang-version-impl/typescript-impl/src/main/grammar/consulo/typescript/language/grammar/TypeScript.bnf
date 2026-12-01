@@ -35,7 +35,7 @@
   implements("interface_declaration|enum_declaration|type_alias_declaration|namespace_declaration") = "consulo.typescript.language.psi.TypeScriptElement"
 
   // Type elements
-  implements("type_annotation|type_reference|union_type|intersection_type|array_type|tuple_type|function_type|object_type|conditional_type|mapped_type|indexed_access_type|literal_type|typeof_type|keyof_type|infer_type|template_literal_type|parenthesized_type|predefined_type|type_operator|type_predicate") = "consulo.javascript.language.psi.JavaScriptTypeElement"
+  implements("type_annotation|type_reference|union_type|intersection_type|array_type|tuple_type|function_type|object_type|conditional_type|mapped_type|indexed_access_type|literal_type|typeof_type|keyof_type|infer_type|template_literal_type|parenthesized_type|predefined_type|type_operator|type_predicate|import_type") = "consulo.javascript.language.psi.JavaScriptTypeElement"
 
   // Individual JS interface conformance — declarations
   implements("class_declaration|interface_declaration|namespace_declaration") = "com.intellij.lang.javascript.psi.JSClass"
@@ -459,9 +459,13 @@ class_declaration ::= (decorator_list ('export' 'default'?)?)? attribute_list? A
 
 class_expression ::= ABSTRACT_KEYWORD? 'class' IDENTIFIER? type_parameter_list? extends_clause? class_body
 
-extends_clause ::= 'extends' expression_list
+// class A extends B<T>: a type with arguments before the body (an expression would read B < T > {} as comparisons), else
+// an expression (extends mixin(A))
+extends_clause ::= 'extends' heritage_element (',' heritage_element)*
 
-implements_clause ::= IMPLEMENTS_KEYWORD expression_list
+private heritage_element ::= type_reference &('{' | ',' | IMPLEMENTS_KEYWORD) | expression
+
+implements_clause ::= IMPLEMENTS_KEYWORD type_reference_list
 
 extends_list ::= 'extends' type_reference_list
 
@@ -586,18 +590,22 @@ export_declaration ::= 'export' (
   | class_declaration
   | interface_declaration
   | enum_declaration
+  | namespace_declaration
+  // export import atob = globalThis.atob
+  | import_declaration
   | var_statement
   | TYPE_KEYWORD named_exports from_clause? semicolon
   | TYPE_KEYWORD '*' (AS_KEYWORD IDENTIFIER)? from_clause semicolon
   | type_alias_declaration
   | named_exports from_clause? semicolon
   | '*' (AS_KEYWORD IDENTIFIER)? from_clause semicolon
-  | '=' IDENTIFIER semicolon
+  | '=' IDENTIFIER ('.' IDENTIFIER)* semicolon
 ) {pin=1}
 
 named_exports ::= '{' (export_specifier (',' export_specifier)* ','?)? '}'
 
-export_specifier ::= TYPE_KEYWORD? IDENTIFIER (AS_KEYWORD IDENTIFIER)?
+// export { default as default } from "x"
+export_specifier ::= TYPE_KEYWORD? (IDENTIFIER | DEFAULT_KEYWORD) (AS_KEYWORD (IDENTIFIER | DEFAULT_KEYWORD))?
 
 // ==================== Expressions ====================
 
@@ -796,6 +804,7 @@ private primary_type ::=
   | keyof_type
   | typeof_type
   | infer_type
+  | import_type
   | type_reference
   | tuple_type
   | object_type
@@ -832,8 +841,11 @@ indexed_access_type ::= primary_type '[' type_expression ']'
 
 literal_type ::= '-'? NUMERIC_LITERAL | STRING_LITERAL | SINGLE_QUOTE_STRING_LITERAL | TRUE_KEYWORD | FALSE_KEYWORD | NULL_KEYWORD
 
-// typeof FileReader.DONE
-typeof_type ::= 'typeof' reference_expression qualified_reference_expression*
+// typeof FileReader.DONE, typeof import("os"), typeof ServerResponse<Request>
+typeof_type ::= 'typeof' (import_type | reference_expression qualified_reference_expression* type_arguments?)
+
+// import("buffer").Blob: a type of a module, without an import
+import_type ::= IMPORT_KEYWORD '(' (STRING_LITERAL | SINGLE_QUOTE_STRING_LITERAL) ')' ('.' IDENTIFIER)* type_arguments?
 
 // keyof T | U is (keyof T) | U
 keyof_type ::= KEYOF_KEYWORD primary_type_or_array

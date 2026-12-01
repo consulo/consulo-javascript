@@ -52,6 +52,7 @@ import consulo.language.psi.util.LanguageCachedValueUtil;
 import consulo.language.psi.util.PsiTreeUtil;
 import consulo.language.util.IncorrectOperationException;
 import consulo.project.DumbService;
+import consulo.typescript.language.impl.module.TypeScriptAmbientModules;
 import consulo.typescript.language.impl.stub.TypeScriptStubElementTypes;
 import consulo.typescript.language.psi.TypeScriptTypes;
 import consulo.util.dataholder.Key;
@@ -1061,6 +1062,10 @@ public final class TypeScriptResolveUtil {
      */
     @RequiredReadAction
     public static List<PsiElement> findQualifiedMembers(PsiElement container, @Nullable String name) {
+        // declare module "fs" { ... }: its exports, also re-exported ones (export * from "fs" of node:fs)
+        if (container instanceof PsiFile || TypeScriptAmbientModules.isAmbientModule(container)) {
+            return name == null ? TypeScriptModuleUtil.findAllExports(container) : TypeScriptModuleUtil.findExports(container, name);
+        }
         if (container instanceof PsiFile module) {
             return name == null ? TypeScriptModuleUtil.findAllExports(module) : TypeScriptModuleUtil.findExports(module, name);
         }

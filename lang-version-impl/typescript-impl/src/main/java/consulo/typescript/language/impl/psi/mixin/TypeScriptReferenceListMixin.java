@@ -69,7 +69,8 @@ public class TypeScriptReferenceListMixin extends StubBasedPsiElementBase<JSRefe
         if (stub != null) {
             return stub.getReferenceTexts();
         }
-        if (getNode().getElementType() == TypeScriptTypes.EXTENDS_LIST) {
+        // type names: the lists of an interface, implements of a class, extends Base<T> of a class
+        if (getNode().getElementType() == TypeScriptTypes.EXTENDS_LIST || findChildByType(TypeScriptTypes.TYPE_REFERENCE) != null) {
             List<String> names = new ArrayList<>();
             for (JSReferenceListMember member : getMembers()) {
                 names.add(member.getReferenceText());
