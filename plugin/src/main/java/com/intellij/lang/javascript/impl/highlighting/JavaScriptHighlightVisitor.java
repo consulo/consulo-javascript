@@ -305,7 +305,11 @@ public class JavaScriptHighlightVisitor extends JSElementVisitor implements High
     }
 
     @RequiredReadAction
-    private void reportFeatureUsage(PsiElement element, JavaScriptFeature javaScriptFeature) {
+    private void reportFeatureUsage(@Nullable PsiElement element, JavaScriptFeature javaScriptFeature) {
+        if (element == null) {
+            return;
+        }
+
         if (JavaScriptVersionUtil.containsFeature(element, javaScriptFeature)) {
             return;
         }

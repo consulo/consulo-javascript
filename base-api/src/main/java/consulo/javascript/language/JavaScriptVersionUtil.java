@@ -19,6 +19,7 @@ package consulo.javascript.language;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.language.psi.PsiElement;
 import consulo.language.version.LanguageVersion;
+import org.jspecify.annotations.Nullable;
 
 
 import java.util.Collections;
@@ -35,8 +36,11 @@ public class JavaScriptVersionUtil {
     }
 
     @RequiredReadAction
-    public static Set<JavaScriptFeature> getFeatures(PsiElement element) {
+    public static Set<JavaScriptFeature> getFeatures(@Nullable PsiElement element) {
+        if (element == null) {
+            return Set.of();
+        }
         LanguageVersion languageVersion = element.getLanguageVersion();
-        return languageVersion instanceof JavaScriptLanguageVersion ? ((JavaScriptLanguageVersion)languageVersion).getFeatures() : Collections.<JavaScriptFeature>emptySet();
+        return languageVersion instanceof JavaScriptLanguageVersion lv ? lv.getFeatures() : Set.of();
     }
 }
