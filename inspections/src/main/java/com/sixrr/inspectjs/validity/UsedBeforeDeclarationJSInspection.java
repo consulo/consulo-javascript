@@ -93,8 +93,10 @@ public class UsedBeforeDeclarationJSInspection extends JavaScriptInspection {
                 if (kind != JavaScriptFlowVariables.Kind.LET && kind != JavaScriptFlowVariables.Kind.CONST) {
                     return;
                 }
-                // the outermost variable of a destructuring
-                for (JSVariable parent = variable; parent != null; parent = PsiTreeUtil.getParentOfType(parent, JSVariable.class, true)) {
+                // the outermost variable of a destructuring - not a variable whose initializer holds this one: const t = (() => { let n; })()
+                for (JSVariable parent = PsiTreeUtil.getParentOfType(variable, JSVariable.class, true);
+                     parent != null && !isInInitializer(variable, parent);
+                     parent = PsiTreeUtil.getParentOfType(parent, JSVariable.class, true)) {
                     variable = parent;
                 }
                 declaration = variable;
@@ -209,6 +211,18 @@ public class UsedBeforeDeclarationJSInspection extends JavaScriptInspection {
         // let x = x + 1
         JSExpression initializer = declaration instanceof JSVariable variable ? variable.getInitializer() : null;
         return initializer != null && PsiTreeUtil.isAncestor(initializer, usage, false);
+    }
+
+    /**
+     * The element is in the initializer of the variable, or in a function of it
+     */
+    @RequiredReadAction
+    private static boolean isInInitializer(PsiElement element, JSVariable variable) {
+        if (variable instanceof JSFunction) {
+            return true;
+        }
+        JSExpression initializer = variable.getInitializer();
+        return initializer != null && PsiTreeUtil.isAncestor(initializer, element, false);
     }
 
     /**
