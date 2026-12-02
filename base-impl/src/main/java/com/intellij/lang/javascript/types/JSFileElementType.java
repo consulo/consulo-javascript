@@ -105,10 +105,11 @@ public class JSFileElementType extends IStubFileElementType<JSFileStub> {
 
     /**
      * 49: the exports of an ES module in the file stub
+     * 50: the exports of a CommonJS module (module.exports = { ... }, exports.x = ...)
      */
     @Override
     public int getStubVersion() {
-        int[] version = new int[]{49};
+        int[] version = new int[]{50};
         JavaScriptIndexer.EP_NAME.forEachExtensionSafe(javaScriptIndexer -> version[0]++);
         return version[0];
     }

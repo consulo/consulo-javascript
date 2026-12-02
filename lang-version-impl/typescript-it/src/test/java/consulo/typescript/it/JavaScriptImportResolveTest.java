@@ -134,6 +134,26 @@ public class JavaScriptImportResolveTest {
         fixture.addFileToProject(SRC + "tiny.js", "export function tiny() {}\n");
     }
 
+    /**
+     * The members of a CommonJS module: const run = require('./run'); run.started() of module.exports = { started }.
+     */
+    @Test
+    public void testRequireOfCommonJsModule(CodeInsightTestFixture fixture) throws Exception {
+        fixture.addFileToProject(SRC + "run.js", "function started(id) {}\nfunction finish() {}\nmodule.exports = { started, stop: finish };\n");
+        assertNamed(resolve(fixture, "main.js", "const run = require('./run');\nrun.star<caret>ted(1);\n"), JSFunction.class, "started", "run.js");
+        assertNamed(resolve(fixture, "renamed.js", "const run = require('./run');\nrun.st<caret>op();\n"), JSFunction.class, "finish", "run.js");
+    }
+
+    /**
+     * exports.name = local, module.exports.name = local.
+     */
+    @Test
+    public void testRequireOfExportsAssignments(CodeInsightTestFixture fixture) throws Exception {
+        fixture.addFileToProject(SRC + "tools.js", "function format(x) {}\nfunction parse(x) {}\nexports.format = format;\nmodule.exports.parse = parse;\n");
+        assertNamed(resolve(fixture, "a.js", "const tools = require('./tools');\ntools.form<caret>at(1);\n"), JSFunction.class, "format", "tools.js");
+        assertNamed(resolve(fixture, "b.js", "const tools = require('./tools');\ntools.par<caret>se(1);\n"), JSFunction.class, "parse", "tools.js");
+    }
+
     private static PsiElement resolve(CodeInsightTestFixture fixture, String fileName, String text) throws Exception {
         fixture.configureByText(fileName, text);
         PsiReference reference = fixture.getReferenceAtCaretPositionWithAssertion();

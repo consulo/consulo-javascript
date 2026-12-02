@@ -17,7 +17,14 @@ package consulo.javascript.ecmascript.psi.impl.resolve;
 
 import com.intellij.lang.javascript.JSElementTypes;
 import com.intellij.lang.javascript.JSTokenTypes;
+import com.intellij.lang.javascript.psi.JSAssignmentExpression;
 import com.intellij.lang.javascript.psi.JSClass;
+import com.intellij.lang.javascript.psi.JSDefinitionExpression;
+import com.intellij.lang.javascript.psi.JSExpression;
+import com.intellij.lang.javascript.psi.JSExpressionStatement;
+import com.intellij.lang.javascript.psi.JSObjectLiteralExpression;
+import com.intellij.lang.javascript.psi.JSProperty;
+import com.intellij.lang.javascript.psi.JSReferenceExpression;
 import com.intellij.lang.javascript.psi.JSFile;
 import com.intellij.lang.javascript.psi.JSFunction;
 import com.intellij.lang.javascript.psi.JSVarStatement;
@@ -159,8 +166,60 @@ public class EcmaScriptModuleExports implements JavaScriptModuleExports {
                     result.add(JSModuleExport.local(declared, declared));
                 }
             }
+            else if (statement instanceof JSExpressionStatement expressionStatement
+                && expressionStatement.getExpression() instanceof JSAssignmentExpression assignment) {
+                addCommonJsExports(assignment, result);
+            }
         }
         return result;
+    }
+
+    /**
+     * The exports of a CommonJS module (what require() gives): {@code module.exports = { register, run: start }},
+     * {@code module.exports.run = start}, {@code exports.run = start} - of the local declarations they name
+     */
+    @RequiredReadAction
+    private static void addCommonJsExports(JSAssignmentExpression assignment, List<JSModuleExport> result) {
+        JSExpression target = assignment.getLOperand();
+        if (target instanceof JSDefinitionExpression definition) {
+            target = definition.getExpression();
+        }
+        if (!(target instanceof JSReferenceExpression reference)) {
+            return;
+        }
+        JSExpression value = assignment.getROperand();
+        if (isModuleExports(reference)) {
+            if (value instanceof JSObjectLiteralExpression object) {
+                for (JSProperty property : object.getProperties()) {
+                    String name = property.getName();
+                    String localName = getLocalName(property.getValue());
+                    if (name != null && localName != null) {
+                        result.add(JSModuleExport.local(name, localName));
+                    }
+                }
+            }
+            return;
+        }
+        // module.exports.run = start, exports.run = start
+        JSExpression qualifier = reference.getQualifier();
+        String name = reference.getReferencedName();
+        String localName = getLocalName(value);
+        if (name != null && localName != null && qualifier instanceof JSReferenceExpression owner
+            && (isModuleExports(owner) || owner.getQualifier() == null && "exports".equals(owner.getReferencedName()))) {
+            result.add(JSModuleExport.local(name, localName));
+        }
+    }
+
+    private static boolean isModuleExports(JSReferenceExpression reference) {
+        return "exports".equals(reference.getReferencedName()) && reference.getQualifier() instanceof JSReferenceExpression module
+            && module.getQualifier() == null && "module".equals(module.getReferencedName());
+    }
+
+    /**
+     * {@code register} of a plain reference: the name of a local declaration
+     */
+    private static @Nullable String getLocalName(@Nullable JSExpression value) {
+        return value instanceof JSReferenceExpression reference && reference.getQualifier() == null ? reference.getReferencedName() : null;
     }
 
     @RequiredReadAction
