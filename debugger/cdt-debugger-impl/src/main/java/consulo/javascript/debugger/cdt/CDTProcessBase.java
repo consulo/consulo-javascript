@@ -35,6 +35,8 @@ import consulo.process.ProcessHandler;
 import consulo.ui.ex.content.Content;
 import consulo.util.io.Url;
 import consulo.util.io.Urls;
+import consulo.virtualFileSystem.VirtualFile;
+import consulo.virtualFileSystem.VirtualFileManager;
 import org.jspecify.annotations.Nullable;
 
 import java.net.SocketException;
@@ -87,7 +89,7 @@ public abstract class CDTProcessBase extends XDebugProcess {
         Debugger debugger = myChromeDevTools.getDebugger();
 
         debugger.onScriptParsed(event -> {
-            CDTScript cdtScript = new CDTScript(getSession().getProject(), event);
+            CDTScript cdtScript = new CDTScript(getSession().getProject(), event, this::findFileByScriptUrl);
 
             myScripts.add(cdtScript);
 
@@ -236,22 +238,40 @@ public abstract class CDTProcessBase extends XDebugProcess {
         String expression = conditionOf(lineBreakpoint);
 
         invoke((devTools) -> {
-            Url url = Urls.newFromIdea(lineBreakpoint.getFileUrl());
+            boolean resolved = false;
+            for (String scriptUrl : ReadAction.compute(() -> getScriptUrls(lineBreakpoint))) {
+                SetBreakpointByUrl setBreakpointByUrl =
+                    devTools.getDebugger().setBreakpointByUrl(line, scriptUrl, null, null, null, expression);
 
-            String externalForm = url.toExternalForm();
+                List<Location> locations = setBreakpointByUrl.getLocations();
 
-            SetBreakpointByUrl setBreakpointByUrl = devTools.getDebugger().setBreakpointByUrl(line, externalForm, null, null, null, expression);
+                rememberBreakpoint(setBreakpointByUrl.getBreakpointId(), new CDTBreakpointInfo(locations, lineBreakpoint), lineBreakpoint);
 
-            List<Location> locations = setBreakpointByUrl.getLocations();
+                resolved |= !locations.isEmpty();
+            }
 
-            rememberBreakpoint(setBreakpointByUrl.getBreakpointId(), new CDTBreakpointInfo(locations, lineBreakpoint), lineBreakpoint);
-
-            if (!locations.isEmpty()) {
+            if (resolved) {
                 myXBreakpointManager.updateBreakpointPresentation(lineBreakpoint, ExecutionDebugIconGroup.breakpointBreakpointvalid(), null);
             }
 
             // TODO error handler
         });
+    }
+
+    /**
+     * The script URLs a line breakpoint of a local file is bound to. By default the file's own URL,
+     * which matches scripts loaded from disk (Node.js).
+     */
+    protected List<String> getScriptUrls(XLineBreakpoint<?> lineBreakpoint) {
+        Url url = Urls.newFromIdea(lineBreakpoint.getFileUrl());
+        return List.of(url.toExternalForm());
+    }
+
+    /**
+     * The local file of a script loaded from {@code scriptUrl}, or null when there is none.
+     */
+    protected @Nullable VirtualFile findFileByScriptUrl(String scriptUrl) {
+        return VirtualFileManager.getInstance().findFileByUrl(scriptUrl);
     }
 
     private void registerSourceMappedBreakpoint(XLineBreakpoint<?> lineBreakpoint) {

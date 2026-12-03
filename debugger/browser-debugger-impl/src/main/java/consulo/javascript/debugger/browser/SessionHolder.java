@@ -7,6 +7,7 @@ import consulo.builtinWebServer.webSocket.WebSocketConnection;
 import consulo.util.collection.Lists;
 import consulo.util.collection.SmartList;
 import jakarta.inject.Singleton;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Objects;
@@ -68,6 +69,10 @@ public class SessionHolder {
 
     private List<BrowserSession> myBrowserSessions = Lists.newLockFreeCopyOnWriteList();
 
+    public List<BrowserSession> getSessions() {
+        return myBrowserSessions;
+    }
+
     public BrowserSession prepareSession(String url) {
         BrowserSession session = new BrowserSession(url);
         myBrowserSessions.add(session);
@@ -90,7 +95,7 @@ public class SessionHolder {
                 continue;
             }
 
-            if (Objects.equals(session.myUrl, url)) {
+            if (Objects.equals(withoutQuery(session.myUrl), withoutQuery(url))) {
                 session.myTabId = tabId;
                 session. myWebSocketConnection = connection;
                 return session;
@@ -98,5 +103,24 @@ public class SessionHolder {
         }
 
         return null;
+    }
+
+    /**
+     * The page is opened with extra query parameters (the built-in server auth token, the reload mode), so urls are compared without them.
+     */
+    private static @Nullable String withoutQuery(@Nullable String url) {
+        if (url == null) {
+            return null;
+        }
+        int end = url.length();
+        int query = url.indexOf('?');
+        if (query >= 0) {
+            end = query;
+        }
+        int fragment = url.indexOf('#');
+        if (fragment >= 0 && fragment < end) {
+            end = fragment;
+        }
+        return url.substring(0, end);
     }
 }

@@ -74,7 +74,10 @@ public class CDTRemoteObjectValue extends XNamedValue {
         }
 
         if (myRemoteObject.getType() == RemoteObjectType.OBJECT) {
-            node.setPresentation(getObjectIcon(), "", "", true);
+            String description = myRemoteObject.getDescription();
+            // a null value is an object without an id
+            boolean isNull = myRemoteObject.getObjectId() == null;
+            node.setPresentation(getObjectIcon(), null, isNull ? "null" : description != null ? description : "", !isNull);
         }
         else {
             node.setPresentation(ExecutionDebugIconGroup.nodePrimitive(), new XValuePresentation() {
@@ -86,14 +89,38 @@ public class CDTRemoteObjectValue extends XNamedValue {
                             break;
                         case NUMBER:
                         case BIGINT:
-                            renderer.renderNumericValue(String.valueOf(myRemoteObject.getValue()));
+                            // the description is the JavaScript form of the number (3, NaN, 10n), the value is a java double
+                            String description = myRemoteObject.getDescription();
+                            renderer.renderNumericValue(description != null ? description : String.valueOf(myRemoteObject.getValue()));
                             break;
                         case BOOLEAN:
                             renderer.renderKeywordValue(String.valueOf(myRemoteObject.getValue()));
+                            break;
+                        case UNDEFINED:
+                            renderer.renderKeywordValue("undefined");
+                            break;
+                        case FUNCTION:
+                            renderer.renderValue(functionSignature(myRemoteObject.getDescription()));
+                            break;
+                        case SYMBOL:
+                            renderer.renderValue(String.valueOf(myRemoteObject.getDescription()));
                             break;
                     }
                 }
             }, myRemoteObject.getType() == RemoteObjectType.OBJECT);
         }
+    }
+
+    /**
+     * The head of a function description, {@code function render() { ... }} becomes {@code function render()}.
+     */
+    private static String functionSignature(@Nullable String description) {
+        if (description == null) {
+            return "function";
+        }
+        int body = description.indexOf('{');
+        String head = body > 0 ? description.substring(0, body) : description;
+        int lineEnd = head.indexOf('\n');
+        return (lineEnd > 0 ? head.substring(0, lineEnd) : head).trim();
     }
 }

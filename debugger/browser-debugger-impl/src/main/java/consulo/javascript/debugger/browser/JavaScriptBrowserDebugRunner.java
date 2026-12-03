@@ -32,7 +32,9 @@ public class JavaScriptBrowserDebugRunner extends DefaultProgramRunner {
 
             BrowserDebuggerProcess processHandler = (BrowserDebuggerProcess) result.getProcessHandler();
 
-            BrowserCDTDebugProcess process = new BrowserCDTDebugProcess(xDebugSession, result);
+            String pageUrl = ((JavaScriptBrowserConfiguration) env.getRunProfile()).getUrl();
+
+            BrowserCDTDebugProcess process = new BrowserCDTDebugProcess(xDebugSession, result, pageUrl);
 
             processHandler.setDebugProcess(process);
             

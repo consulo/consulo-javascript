@@ -2,6 +2,7 @@ package consulo.javascript.debugger.browser;
 
 import consulo.annotation.access.RequiredReadAction;
 import consulo.application.Application;
+import consulo.builtinWebServer.BuiltInServerManager;
 import consulo.compiler.execution.CompileStepBeforeRun;
 import consulo.execution.DefaultExecutionResult;
 import consulo.execution.ExecutionResult;
@@ -16,6 +17,8 @@ import consulo.execution.ui.console.TextConsoleBuilderFactory;
 import consulo.module.Module;
 import consulo.module.ModuleManager;
 import consulo.process.ExecutionException;
+import consulo.util.io.Url;
+import consulo.util.io.Urls;
 import consulo.util.lang.StringUtil;
 import consulo.webBrowser.BrowserLauncher;
 import consulo.webBrowser.WebBrowser;
@@ -78,6 +81,18 @@ public class JavaScriptBrowserConfiguration extends ModuleBasedConfiguration<Run
         return Arrays.asList(manager.getModules());
     }
 
+    /**
+     * The built-in web server answers only requests that carry its auth token (or the cookie it sets for it).
+     */
+    private static String signIfOnBuiltInServer(String url) {
+        BuiltInServerManager serverManager = BuiltInServerManager.getInstance();
+        Url parsed = Urls.parseEncoded(url);
+        if (parsed == null || !serverManager.isOnBuiltInWebServer(parsed)) {
+            return url;
+        }
+        return serverManager.addAuthToken(parsed).toExternalForm();
+    }
+
     @Nullable
     @Override
     public RunProfileState getState(Executor executor, ExecutionEnvironment environment) throws ExecutionException {
@@ -100,7 +115,7 @@ public class JavaScriptBrowserConfiguration extends ModuleBasedConfiguration<Run
                     throw new ExecutionException("URL is empty");
                 }
 
-                BrowserLauncher.getInstance().browse(url, webBrowser, environment.getProject());
+                BrowserLauncher.getInstance().browse(signIfOnBuiltInServer(url), webBrowser, environment.getProject());
 
                 SessionHolder holder = Application.get().getInstance(SessionHolder.class);
 

@@ -16,6 +16,8 @@ import consulo.virtualFileSystem.VirtualFileManager;
 import consulo.virtualFileSystem.util.VirtualFileUtil;
 import org.jspecify.annotations.Nullable;
 
+import java.util.function.Function;
+
 /**
  * @author VISTALL
  * @since 2026-02-15
@@ -26,12 +28,18 @@ public class CDTScript implements JavaScriptFileInfo {
     private final Project myProject;
     private final ScriptLanguage myScriptLanguage;
     private final @Nullable String mySourceMapUrl;
+    private final Function<String, @Nullable VirtualFile> myFileResolver;
 
     private volatile @Nullable SourceMap mySourceMap;
     private volatile boolean mySourceMapLoaded;
 
     public CDTScript(Project project, ScriptParsed scriptParsed) {
+        this(project, scriptParsed, url -> VirtualFileManager.getInstance().findFileByUrl(url));
+    }
+
+    public CDTScript(Project project, ScriptParsed scriptParsed, Function<String, @Nullable VirtualFile> fileResolver) {
         myProject = project;
+        myFileResolver = fileResolver;
         myId = scriptParsed.getScriptId();
         myUrl = scriptParsed.getUrl();
         myScriptLanguage = scriptParsed.getScriptLanguage();
@@ -63,8 +71,8 @@ public class CDTScript implements JavaScriptFileInfo {
         return mySourceMapUrl != null && !mySourceMapUrl.isBlank();
     }
 
-    public VirtualFile toVirtualFile() {
-        return VirtualFileManager.getInstance().findFileByUrl(myUrl);
+    public @Nullable VirtualFile toVirtualFile() {
+        return myFileResolver.apply(myUrl);
     }
 
     @Override

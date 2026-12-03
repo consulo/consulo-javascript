@@ -18,4 +18,6 @@ module consulo.javascript.browser.debugger.impl {
     requires consulo.web.browser.api;
 
     opens consulo.javascript.debugger.browser to consulo.util.xml.serializer, consulo.execution.api;
+
+    opens consulo.javascript.debugger.browser.transport to com.google.gson;
 }

@@ -1,13 +1,16 @@
 package consulo.javascript.debugger.cdt;
 
 import com.github.kklisura.cdt.protocol.types.debugger.CallFrame;
+import com.github.kklisura.cdt.protocol.types.debugger.EvaluateOnCallFrame;
 import com.github.kklisura.cdt.protocol.types.debugger.Location;
 import com.github.kklisura.cdt.protocol.types.debugger.Scope;
+import com.github.kklisura.cdt.protocol.types.runtime.ExceptionDetails;
 import com.github.kklisura.cdt.protocol.types.runtime.RemoteObject;
 import com.github.kklisura.cdt.protocol.types.runtime.RemoteObjectType;
 import consulo.application.Application;
 import consulo.execution.debug.XSourcePosition;
 import consulo.execution.debug.XSourcePositionFactory;
+import consulo.execution.debug.evaluation.XDebuggerEvaluator;
 import consulo.execution.debug.frame.XCompositeNode;
 import consulo.execution.debug.frame.XStackFrame;
 import consulo.execution.debug.frame.XValueChildrenList;
@@ -84,6 +87,28 @@ public class CDTStackFrame extends XStackFrame {
         else {
             component.append(myScriptId, SimpleTextAttributes.REGULAR_ATTRIBUTES);
         }
+    }
+
+    @Override
+    public XDebuggerEvaluator getEvaluator() {
+        return new XDebuggerEvaluator() {
+            @Override
+            public void evaluate(String expression, XEvaluationCallback callback, @Nullable XSourcePosition expressionPosition) {
+                myProcess.invoke(devTools -> {
+                    EvaluateOnCallFrame result = devTools.getDebugger().evaluateOnCallFrame(myCallFrame.getCallFrameId(), expression);
+
+                    ExceptionDetails exceptionDetails = result.getExceptionDetails();
+                    if (exceptionDetails != null) {
+                        RemoteObject exception = exceptionDetails.getException();
+                        String description = exception != null ? exception.getDescription() : null;
+                        callback.errorOccurred(description != null ? description : exceptionDetails.getText());
+                        return;
+                    }
+
+                    callback.evaluated(new CDTRemoteObjectValue("result", result.getResult(), myProcess));
+                });
+            }
+        };
     }
 
     @Override
