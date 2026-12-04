@@ -44,8 +44,9 @@ public class TypeScriptFileElementType extends JSFileElementType {
      * 11: export namespace, implements and extends of type references, import types, export of default
      * 12: declare module "x" stubbed as a namespace of its quoted name, its classes' members in the member index
      * 13: global { ... } of a module declared by name: its declarations global
+     * 14: the functions of such a global block indexed as global names
      */
-    private static final int STUB_VERSION = 13;
+    private static final int STUB_VERSION = 14;
 
     public TypeScriptFileElementType() {
         super(TypeScriptLanguage.INSTANCE);

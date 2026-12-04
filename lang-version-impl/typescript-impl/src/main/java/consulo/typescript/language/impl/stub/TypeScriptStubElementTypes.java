@@ -579,6 +579,19 @@ public interface TypeScriptStubElementTypes {
             return isClassOrInterfaceMember(stub);
         }
 
+        /**
+         * Also a global name: a function of the global block of a module declared by name (function setTimeout of
+         * declare module "timers" { global { ... } }), under the stub of the module but not its member
+         */
+        @Override
+        protected boolean doIndexName(JSFunctionStub stub, String name, String fqn) {
+            StubElement<?> parent = stub.getParentStub();
+            if (parent != null && parent.getStubType() == NAMESPACE_DECLARATION) {
+                return !isNamespaceMember(stub);
+            }
+            return super.doIndexName(stub, name, fqn);
+        }
+
         @Override
         public String getExternalId() {
             return TypeScriptStubElementHolder.PREFIX + this;
