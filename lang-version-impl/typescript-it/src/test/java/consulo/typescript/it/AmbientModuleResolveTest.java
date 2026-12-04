@@ -268,6 +268,25 @@ public class AmbientModuleResolveTest {
     }
 
     /**
+     * function setTimeout merged with namespace setTimeout { __promisify__ } of the timers of @types/node: the function.
+     */
+    @Test
+    public void testFunctionMergedWithNamespace(CodeInsightTestFixture fixture) throws Exception {
+        addLibrary(fixture, """
+            declare module "timers" {
+                global {
+                    function setTimeout(callback: () => void, ms?: number): number;
+                    namespace setTimeout {
+                        const __promisify__: number;
+                    }
+                }
+            }
+            """);
+        PsiElement target = resolve(fixture, "timer.js", "const t = setTim<caret>eout(() => {}, 1);\n");
+        assertEquals(true, ReadAction.compute(() -> target instanceof com.intellij.lang.javascript.psi.JSFunction), String.valueOf(target));
+    }
+
+    /**
      * The declaration file as a library of the module (its directory a root of the declarations), like @types/node of the
      * Node.js bundle: the globals of the JavaScript resolve are the ones of the libraries
      */

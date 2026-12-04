@@ -11,6 +11,8 @@ import com.intellij.lang.javascript.psi.JSQualifiedNamedElement;
 import com.intellij.lang.javascript.psi.JSClass;
 import com.intellij.lang.javascript.psi.JSElementVisitor;
 import com.intellij.lang.javascript.psi.JSExpression;
+import com.intellij.lang.javascript.psi.JSFunction;
+import com.intellij.lang.javascript.psi.JSVariable;
 import com.intellij.lang.javascript.psi.JSReferenceExpression;
 import com.intellij.lang.javascript.psi.JSThisExpression;
 import com.intellij.lang.javascript.psi.resolve.JSResolveUtil;
@@ -157,8 +159,13 @@ public class TypeScriptReferenceExpressionMixin extends TypeScriptExpressionMixi
             if (!globals.isEmpty()) {
                 // a value: `declare var Date: DateConstructor`, not the `interface Date` it merges with
                 List<PsiElement> values = new ArrayList<>();
+                boolean hasFunctionOrVariable = false;
                 for (PsiElement global : globals) {
-                    if (!TypeScriptResolveUtil.isTypeOnly(global)) {
+                    hasFunctionOrVariable |= global instanceof JSFunction || global instanceof JSVariable;
+                }
+                for (PsiElement global : globals) {
+                    // function setTimeout merged with namespace setTimeout (@types/node): the function is the value
+                    if (!TypeScriptResolveUtil.isTypeOnly(global) && !(hasFunctionOrVariable && TypeScriptResolveUtil.isNamespace(global))) {
                         values.add(global);
                     }
                 }

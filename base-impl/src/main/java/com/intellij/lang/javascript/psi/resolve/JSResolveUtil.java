@@ -2475,12 +2475,18 @@ public class JSResolveUtil {
         Collection<JSQualifiedNamedElement> elements =
             StubIndex.getElements(JavaScriptIndexKeys.ELEMENTS_BY_NAME, name, project, scope, JSQualifiedNamedElement.class);
         boolean hasValue = false;
+        boolean hasFunctionOrVariable = false;
         for (JSQualifiedNamedElement element : elements) {
             hasValue |= !(element instanceof JSClass jsClass && jsClass.isInterface()) && !(element instanceof JSTypeOnlyDeclaration);
+            hasFunctionOrVariable |= element instanceof JSFunction || element instanceof JSVariable;
         }
         for (JSQualifiedNamedElement element : elements) {
             // a type alias is never a value
             if (element instanceof JSTypeOnlyDeclaration || hasValue && element instanceof JSClass jsClass && jsClass.isInterface()) {
+                continue;
+            }
+            // function setTimeout merged with namespace setTimeout { __promisify__ } (@types/node): the function is the value
+            if (hasFunctionOrVariable && element instanceof JSClass) {
                 continue;
             }
             if (!processor.execute(element, ResolveState.initial())) {
