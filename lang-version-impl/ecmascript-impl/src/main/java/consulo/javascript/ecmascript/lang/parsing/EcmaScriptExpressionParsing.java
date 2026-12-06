@@ -227,6 +227,17 @@ public class EcmaScriptExpressionParsing extends ExpressionParsing<EcmaScriptPar
 
     @Override
     protected void parseProperty(PsiBuilder builder) {
+        // { ...entry, at: 1 } - the properties of another object
+        if (builder.getTokenType() == JSTokenTypes.DOT_DOT_DOT) {
+            PsiBuilder.Marker spread = builder.mark();
+            builder.advanceLexer();
+            if (!parseAssignmentExpression(builder)) {
+                builder.error(JavaScriptLocalize.javascriptParserMessageExpectedExpression());
+            }
+            spread.done(JSElementTypes.SPREAD_EXPRESSION);
+            return;
+        }
+
         PsiBuilder.Marker propertyMark = builder.mark();
 
         IElementType isSetterOrGetterType = null;
@@ -320,6 +331,6 @@ public class EcmaScriptExpressionParsing extends ExpressionParsing<EcmaScriptPar
     public boolean isNotPropertyStart(PsiBuilder builder, IElementType elementType) {
         // [name]() {}, *gen() {}
         return super.isNotPropertyStart(builder, elementType) && elementType != JSTokenTypes.LBRACKET && elementType != JSTokenTypes.MULT
-            && elementType != JSTokenTypes.ANY_IDENTIFIER;
+            && elementType != JSTokenTypes.ANY_IDENTIFIER && elementType != JSTokenTypes.DOT_DOT_DOT;
     }
 }
