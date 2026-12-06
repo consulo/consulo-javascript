@@ -508,6 +508,13 @@ public class JSReferenceExpressionImpl extends JSExpressionImpl implements JSRef
                 }
             }
             if (results.length == 0) {
+                // a property of an object literal the value is: what a function of JavaScript returns
+                List<PsiElement> properties = JSResolveUtil.findObjectLiteralProperties(qualifier, referencedName);
+                if (!properties.isEmpty()) {
+                    return PsiElementResolveResult.createResults(properties);
+                }
+            }
+            if (results.length == 0) {
                 // the type by the declarations of another language: output.destroy() of
                 // const output = fs.createWriteStream(file) - the WriteStream of @types/node; more exact than a guess of
                 // JavaScript's own type (a && b)

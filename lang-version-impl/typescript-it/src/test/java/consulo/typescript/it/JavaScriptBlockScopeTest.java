@@ -93,6 +93,28 @@ public class JavaScriptBlockScopeTest {
         assertEquals(text.indexOf("data =>"), ReadAction.compute(target::getTextOffset));
     }
 
+    /**
+     * The destructured const of a for of statement is of the loop: before the loop, the name is the function of the file.
+     */
+    @Test
+    public void testDestructuredForOfConstNotVisibleBeforeLoop(CodeInsightTestFixture fixture) throws Exception {
+        String text = "function name(family) {\n  return family;\n}\n"
+            + "function build(tables) {\n  const n = na<caret>me('a');\n  for (const [name, data] of tables) {\n    console.log(name, data);\n  }\n}\n";
+        PsiElement target = PredefinedLibraryResolveTest.resolve(fixture, "js", text);
+        assertEquals(text.indexOf("name(family)"), ReadAction.compute(target::getTextOffset));
+    }
+
+    /**
+     * A property of the object literal a function of JavaScript returns: bitmaps.cbdt of return { cblc, cbdt }.
+     */
+    @Test
+    public void testPropertyOfReturnedObjectLiteral(CodeInsightTestFixture fixture) throws Exception {
+        String text = "function colorBitmaps(strikes) {\n  const cblc = 1;\n  const cbdt = 2;\n  return { cblc, cbdt };\n}\n"
+            + "const bitmaps = colorBitmaps([]);\nconst data = bitmaps.cb<caret>dt;\n";
+        PsiElement target = PredefinedLibraryResolveTest.resolve(fixture, "js", text);
+        assertEquals(text.indexOf("cbdt }"), ReadAction.compute(target::getTextOffset));
+    }
+
     private static void assertUnresolved(CodeInsightTestFixture fixture, String text) throws Exception {
         fixture.configureByText("app" + Integer.toHexString(text.hashCode()) + ".js", text);
         PsiReference reference = fixture.getReferenceAtCaretPositionWithAssertion();

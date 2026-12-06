@@ -23,6 +23,8 @@ import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
 import consulo.language.psi.PsiNamedElement;
 import consulo.language.psi.PsiReference;
+import consulo.language.psi.ResolveResult;
+import consulo.language.psi.PsiPolyVariantReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
@@ -392,6 +394,47 @@ public class AmbientModuleResolveTest {
             """);
         assertNamed(resolve(fixture, "event.js", "const vscode = require('vscode');\nconst token = vscode.window.token();\n"
             + "const cancel = token.onCancellationRequested(() => {});\ncancel.dis<caret>pose();\n"), "dispose", "events.d.ts");
+    }
+
+    /**
+     * A chain of fluent calls: the method returns this - stream.on(...).on(...) of the class of the stream.
+     */
+    @Test
+    public void testChainOfMethodsReturningThis(CodeInsightTestFixture fixture) throws Exception {
+        fixture.addFileToProject(SRC + "types/fs.d.ts", """
+            declare module "fs" {
+                class ReadStream {
+                    on(event: "close", listener: () => void): this;
+                    on(event: string, listener: (...args: any[]) => void): this;
+                    close(): void;
+                }
+                function createReadStream(path: string): ReadStream;
+            }
+            """);
+        String text = "const fs = require('fs');\nfs.createReadStream('f').on('data', data => data).on('error', e => e).%s;\n";
+        // the overloads of on: the first of the targets
+        fixture.configureByText("chain.js", text.formatted("o<caret>n('end', () => {})"));
+        PsiReference reference = fixture.getReferenceAtCaretPositionWithAssertion();
+        ResolveResult[] results = ReadAction.compute(() -> ((PsiPolyVariantReference) reference).multiResolve(false));
+        assertEquals(2, results.length);
+        assertNamed(results[0].getElement(), "on", "fs.d.ts");
+        assertNamed(resolve(fixture, "chain2.js", text.formatted("clo<caret>se()")), "close", "fs.d.ts");
+    }
+
+    /**
+     * A member of the value a function of JavaScript returns: padded.readUInt32BE of const padded = pad4(buffer) - a
+     * function returning buffer or Buffer.concat(...), a Buffer of the declarations.
+     */
+    @Test
+    public void testMemberOfValueReturnedByJavaScriptFunction(CodeInsightTestFixture fixture) throws Exception {
+        addLibrary(fixture, """
+            declare class Buffer {
+                static concat(list: Buffer[]): Buffer;
+                readUInt32BE(offset: number): number;
+            }
+            """);
+        assertNamed(resolve(fixture, "pad.js", "function pad4(buffer) {\n  return buffer.length ? buffer : Buffer.concat([buffer]);\n}\n"
+            + "const padded = pad4(null);\nconst sum = padded.readUI<caret>nt32BE(0);\n"), "readUInt32BE", "globals.d.ts");
     }
 
     private static PsiElement resolve(CodeInsightTestFixture fixture, String fileName, String text) throws Exception {

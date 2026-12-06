@@ -56,7 +56,9 @@ import consulo.xml.language.XmlFileType;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.BiFunction;
 
 /**
@@ -459,9 +461,25 @@ public class JSUnresolvedFunctionInspection extends JSInspection {
             }
             checkFunctionSignature(node, function, holder);
         }
-        else if (element instanceof JSClass) {
+        else if (element instanceof JSClass jsClass) {
             if (node instanceof JSNewExpression || node.getMethodExpression() instanceof JSSuperExpression) {
-                checkCallParameters(node, JSParameter.EMPTY_ARRAY, false, holder);
+                // the constructors of the class (constructor(range, text) of a declaration), else of the class it extends
+                List<JSFunction> constructors = findConstructors(jsClass, new HashSet<>());
+                if (constructors == null) {
+                    return;
+                }
+                if (constructors.isEmpty()) {
+                    checkCallParameters(node, JSParameter.EMPTY_ARRAY, false, holder);
+                    return;
+                }
+                for (JSFunction constructor : constructors) {
+                    JSParameterList parameterList = constructor.getParameterList();
+                    if (parameterList != null && acceptsArgumentCount(node, parameterList.getParameters())) {
+                        checkFunctionSignature(node, constructor, holder);
+                        return;
+                    }
+                }
+                checkFunctionSignature(node, constructors.get(0), holder);
             }
             else {
                 JSArgumentList argumentList = node.getArgumentList();
@@ -474,6 +492,36 @@ public class JSUnresolvedFunctionInspection extends JSInspection {
             }
         }
     }
+
+    /**
+     * The constructors of a class ({@code constructor(...)}), else the ones it inherits; empty for a class of none; null
+     * when they can't be told (a super class that doesn't resolve)
+     */
+    @RequiredReadAction
+    private static @Nullable List<JSFunction> findConstructors(JSClass jsClass, Set<JSClass> visited) {
+        if (!visited.add(jsClass)) {
+            return null;
+        }
+        // by the tree: the constructors aren't members of a class of a declaration
+        List<JSFunction> constructors = new ArrayList<>();
+        for (JSFunction function : PsiTreeUtil.findChildrenOfType(jsClass, JSFunction.class)) {
+            if ((function.isConstructor() || CONSTRUCTOR.equals(function.getName()))
+                && PsiTreeUtil.getParentOfType(function, JSClass.class) == jsClass) {
+                constructors.add(function);
+            }
+        }
+        if (!constructors.isEmpty()) {
+            return constructors;
+        }
+        JSReferenceList extendsList = jsClass.getExtendsList();
+        if (extendsList == null || extendsList.getReferenceTexts().length == 0) {
+            return constructors;
+        }
+        JSClass[] superClasses = jsClass.getSuperClasses();
+        return superClasses.length == 0 ? null : findConstructors(superClasses[0], visited);
+    }
+
+    private static final String CONSTRUCTOR = "constructor";
 
     @RequiredReadAction
     private static void checkFunctionSignature(JSCallExpression node, JSFunction function, ProblemsHolder holder) {

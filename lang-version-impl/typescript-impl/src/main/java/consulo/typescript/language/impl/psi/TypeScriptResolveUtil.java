@@ -445,6 +445,8 @@ public final class TypeScriptResolveUtil {
         return result;
     }
 
+    private static final String THIS_TYPE = "this";
+
     /**
      * A small part of the TypeScript type evaluation: the class of an expression used as a qualifier - a class
      * ({@code Foo.bar}, static members), {@code new Foo()}, a variable or parameter typed by a class or initialized with
@@ -473,9 +475,30 @@ public final class TypeScriptResolveUtil {
             }
             for (ResolveResult result : reference.multiResolve(false)) {
                 if (result.getElement() instanceof JSFunction jsFunction && visited.add(jsFunction)) {
+                    // a fluent method (on(event, listener): this): the class of the qualifier, else of the method
+                    if (THIS_TYPE.equals(jsFunction.getReturnTypeString())) {
+                        JSClass self = reference.getQualifier() != null ? evaluateClass(reference.getQualifier(), visited) : null;
+                        if (self == null) {
+                            self = PsiTreeUtil.getStubOrPsiParentOfType(jsFunction, JSClass.class);
+                        }
+                        if (self != null) {
+                            return self;
+                        }
+                        continue;
+                    }
                     JSClass returned = resolveReturnTypeClass(jsFunction);
                     if (returned != null) {
                         return returned;
+                    }
+                    // a function of JavaScript: the class of a value it returns (Buffer of Buffer.concat(...))
+                    if (jsFunction.getReturnTypeString() == null && jsFunction.getContainingFile() != null
+                        && jsFunction.getContainingFile().getLanguage() != TypeScriptLanguage.INSTANCE) {
+                        for (JSExpression value : JSResolveUtil.getReturnedValues(jsFunction)) {
+                            JSClass valueClass = evaluateClass(value, visited);
+                            if (valueClass != null) {
+                                return valueClass;
+                            }
+                        }
                     }
                 }
                 // a property of a callable type: token.onCancellationRequested(listener) of Event<T>

@@ -47,6 +47,7 @@ import consulo.javascript.impl.library.JavaScriptLibraries;
 import consulo.javascript.language.psi.stub.JavaScriptIndexKeys;
 import consulo.javascript.psi.JavaScriptImportStatementBase;
 import consulo.language.ast.ASTNode;
+import consulo.language.ast.IElementType;
 import consulo.language.ast.TokenSet;
 import consulo.language.editor.util.PsiUtilBase;
 import consulo.language.file.inject.VirtualFileWindow;
@@ -1897,15 +1898,131 @@ public class JSResolveUtil {
      * scoped: visible inside the statement that declares it (a block, a for statement), from anywhere in it.
      */
     private static boolean isVisibleAt(JSElement declaration, PsiElement place) {
-        if (!(declaration instanceof JSVariable variable) || !variable.isConst()) {
+        // a declaration of another file (its AST isn't loaded to tell): visible
+        if (!(declaration instanceof JSVariable variable) || place.getContainingFile() != declaration.getContainingFile()) {
             return true;
         }
-        PsiElement statement = variable.getParent();
-        PsiElement scope = statement instanceof JSVarStatement ? statement.getParent() : null;
+        // the statement declaring it: also through a destructuring (for (const [name, data] of tables))
+        JSVarStatement statement = variable.getParent() instanceof JSVarStatement direct ? direct
+            : PsiTreeUtil.getParentOfType(variable, JSVarStatement.class, true, JSFunction.class, JSStatement.class);
+        if (statement == null || !isBlockScoped(statement)) {
+            return true;
+        }
+        PsiElement scope = statement.getParent();
         if (scope == null || scope instanceof PsiFile || place.getContainingFile() != declaration.getContainingFile()) {
             return true;
         }
         return PsiTreeUtil.isAncestor(scope, place, false);
+    }
+
+    /**
+     * The values a function of JavaScript may return: the expressions of its return statements (not of the functions in
+     * it) and of an arrow function's expression body, each branch of {@code c ? a : b} and {@code a || b}
+     */
+    @RequiredReadAction
+    public static List<JSExpression> getReturnedValues(JSFunction function) {
+        List<JSExpression> result = new ArrayList<>();
+        if (function instanceof JavaScriptLambdaExpression lambda) {
+            for (PsiElement child = lambda.getLastChild(); child != null; child = child.getPrevSibling()) {
+                if (child instanceof JSExpression body) {
+                    collectBranches(body, result);
+                    return result;
+                }
+                if (child instanceof JSBlockStatement) {
+                    break;
+                }
+            }
+        }
+        for (JSReturnStatement statement : PsiTreeUtil.findChildrenOfType(function, JSReturnStatement.class)) {
+            if (PsiTreeUtil.getParentOfType(statement, JSFunction.class) == function) {
+                collectBranches(statement.getExpression(), result);
+            }
+        }
+        return result;
+    }
+
+    @RequiredReadAction
+    private static void collectBranches(@Nullable JSExpression expression, List<JSExpression> result) {
+        if (expression instanceof JSParenthesizedExpression parenthesized) {
+            collectBranches(parenthesized.getInnerExpression(), result);
+        }
+        else if (expression instanceof JSConditionalExpression conditional) {
+            collectBranches(conditional.getThen(), result);
+            collectBranches(conditional.getElse(), result);
+        }
+        else if (expression instanceof JSBinaryExpression binary && binary.getOperationSign() == JSTokenTypes.OROR) {
+            collectBranches(binary.getLOperand(), result);
+            collectBranches(binary.getROperand(), result);
+        }
+        else if (expression != null) {
+            result.add(expression);
+        }
+    }
+
+    /**
+     * The properties of the name of the object literals a JavaScript value may be: {@code bitmaps.cbdt} of
+     * {@code const bitmaps = colorBitmaps(strikes)}, a function returning {@code { cblc, cbdt }}
+     */
+    @RequiredReadAction
+    public static List<PsiElement> findObjectLiteralProperties(JSExpression value, String name) {
+        List<PsiElement> result = new ArrayList<>();
+        collectObjectLiteralProperties(value, name, new HashSet<>(), result);
+        return result;
+    }
+
+    @RequiredReadAction
+    private static void collectObjectLiteralProperties(@Nullable PsiElement value, String name, Set<PsiElement> visited, List<PsiElement> result) {
+        if (value == null || !visited.add(value) || visited.size() > 32) {
+            return;
+        }
+        if (value instanceof JSObjectLiteralExpression literal) {
+            for (JSProperty property : literal.getProperties()) {
+                if (name.equals(property.getName())) {
+                    result.add(property);
+                }
+            }
+        }
+        else if (value instanceof JSParenthesizedExpression || value instanceof JSConditionalExpression
+            || value instanceof JSBinaryExpression) {
+            List<JSExpression> branches = new ArrayList<>();
+            collectBranches((JSExpression) value, branches);
+            for (JSExpression branch : branches) {
+                if (branch != value) {
+                    collectObjectLiteralProperties(branch, name, visited, result);
+                }
+            }
+        }
+        else if (value instanceof JSReferenceExpression reference) {
+            // a variable of JavaScript initialized by the value
+            if (reference.resolve() instanceof JSVariable variable && !(variable instanceof JSParameter)) {
+                collectObjectLiteralProperties(variable.getInitializer(), name, visited, result);
+            }
+        }
+        else if (value instanceof JSCallExpression call && call.getMethodExpression() instanceof JSReferenceExpression method) {
+            // what a function of JavaScript returns
+            // (a function of a declaration file has no return statements)
+            if (method.resolve() instanceof JSFunction function) {
+                for (JSExpression returned : getReturnedValues(function)) {
+                    collectObjectLiteralProperties(returned, name, visited, result);
+                }
+            }
+        }
+    }
+
+    /**
+     * {@code const} and {@code let}: visible in their block, not the whole function like {@code var}
+     */
+    private static boolean isBlockScoped(JSVarStatement statement) {
+        for (ASTNode child = statement.getNode().getFirstChildNode(); child != null; child = child.getTreeNext()) {
+            IElementType type = child.getElementType();
+            if (type == JSTokenTypes.CONST_KEYWORD || type == JSTokenTypes.LET_KEYWORD) {
+                return true;
+            }
+            if (type == JSTokenTypes.VAR_KEYWORD || child.getPsi() instanceof JSVariable) {
+                return false;
+            }
+        }
+        return false;
     }
 
     @RequiredReadAction

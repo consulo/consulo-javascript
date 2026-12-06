@@ -131,6 +131,30 @@ public class PredefinedLibraryInspectionTest {
     }
 
     /**
+     * new of a class of a declaration: the parameters of its constructor, else of the constructor it inherits.
+     */
+    @Test
+    public void testConstructorOfDeclaredClass(CodeInsightTestFixture fixture) throws Exception {
+        fixture.addFileToProject(CodeInsightTestFixture.SOURCE_ROOT + "/types/inline.d.ts", """
+            declare module 'inline' {
+                export class Range {
+                    constructor(start: number, end: number);
+                }
+                export class InlineValueText {
+                    constructor(range: Range, text: string);
+                }
+                export class Wider extends Range {
+                }
+            }
+            """);
+        fixture.configureByText("inline.js", "const inline = require('inline');\n"
+            + "const a = new inline.InlineValueText(new inline.Range(1, 2), 'x');\nconst b = new inline.Wider(1, 2);\n");
+        assertEquals(List.of(), problems(fixture, PARAMETERS));
+        fixture.configureByText("missing.js", "const inline = require('inline');\nconst r = new inline.Range();\n");
+        assertEquals(1, problems(fixture, PARAMETERS).size());
+    }
+
+    /**
      * The highlighted texts of the problems.
      */
     private static List<String> problems(CodeInsightTestFixture fixture, String key) throws Exception {
