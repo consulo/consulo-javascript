@@ -1,5 +1,6 @@
 package consulo.typescript.it;
 
+import com.intellij.lang.javascript.psi.JSReferenceExpression;
 import com.sixrr.inspectjs.control.IfStatementWithIdenticalBranchesJSInspection;
 import com.sixrr.inspectjs.dataflow.UnnecessaryLocalVariableJSInspection;
 import consulo.application.ReadAction;
@@ -7,6 +8,8 @@ import consulo.it.AllowLogError;
 import consulo.it.CodeInsightTestFixture;
 import consulo.it.HeadlessProjectExtension;
 import consulo.language.editor.rawHighlight.HighlightInfo;
+import consulo.language.psi.PsiElement;
+import consulo.language.psi.util.PsiTreeUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -36,7 +39,7 @@ public class JavaScriptFlowInspectionTest {
     public void testMemberOfObject(CodeInsightTestFixture fixture) throws Exception {
         fixture.configureByText("member.js", """
             var debug = { session: null };
-            async function f() {
+            async function readSession() {
                 const session = debug.session;
                 if (!session) {
                     return 1;
@@ -52,7 +55,7 @@ public class JavaScriptFlowInspectionTest {
     public void testGlobal(CodeInsightTestFixture fixture) throws Exception {
         fixture.configureByText("global.js", """
             var current = null;
-            function f() {
+            function copyGlobal() {
                 var copy = current;
                 current = 1;
                 return copy;
@@ -64,18 +67,27 @@ public class JavaScriptFlowInspectionTest {
     @Test
     public void testCopyOfLocal(CodeInsightTestFixture fixture) throws Exception {
         fixture.configureByText("copy.js", """
-            function f(a) {
+            function copyOfLocal(a) {
                 var b = a;
                 return b + 1;
             }
             """);
-        assertEquals(List.of("b"), problems(fixture, REDUNDANT));
+        List<HighlightInfo> infos = fixture.doHighlighting();
+        // what the check saw, should it not report: the highlights and the target of the copied reference
+        String state = ReadAction.compute(() -> {
+            JSReferenceExpression copied = PsiTreeUtil.findChildrenOfType(fixture.getFile(), JSReferenceExpression.class).iterator().next();
+            PsiElement target = copied.resolve();
+            return "infos " + infos.stream().map(info -> info.getDescription().get()).toList() + ", " + copied.getText() + " -> " + target
+                + " in " + (target == null ? null : target.getContainingFile()) + ", language " + fixture.getFile().getLanguage()
+                + " " + fixture.getFile().getLanguageVersion();
+        });
+        assertEquals(List.of("b"), problems(fixture, infos, REDUNDANT), state);
     }
 
     @Test
     public void testDifferentAwaits(CodeInsightTestFixture fixture) throws Exception {
         fixture.configureByText("await.js", """
-            async function f(zip, run) {
+            async function unpack(zip, run) {
                 if (zip) {
                     await run('unzip');
                 }
@@ -90,7 +102,7 @@ public class JavaScriptFlowInspectionTest {
     @Test
     public void testSameAwaits(CodeInsightTestFixture fixture) throws Exception {
         fixture.configureByText("same.js", """
-            async function f(zip, run) {
+            async function unpackSame(zip, run) {
                 if (zip) {
                     await run('tar');
                 }
@@ -103,7 +115,10 @@ public class JavaScriptFlowInspectionTest {
     }
 
     private static List<String> problems(CodeInsightTestFixture fixture, String key) throws Exception {
-        List<HighlightInfo> infos = fixture.doHighlighting();
+        return problems(fixture, fixture.doHighlighting(), key);
+    }
+
+    private static List<String> problems(CodeInsightTestFixture fixture, List<HighlightInfo> infos, String key) {
         String text = ReadAction.compute(() -> fixture.getFile().getText());
         return infos.stream()
             .filter(info -> info.getDescription().get().contains(key))
