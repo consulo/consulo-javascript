@@ -50,6 +50,11 @@ public class FunctionParsing extends Parsing {
         if (builder.getTokenType() == JSTokenTypes.FUNCTION_KEYWORD) {
             // function keyword may be ommited in context of get/set property definition
             builder.advanceLexer();
+
+            // function* collect() - a generator; the * is lexed as the E4X wildcard name where a name may start
+            if (builder.getTokenType() == JSTokenTypes.MULT || builder.getTokenType() == JSTokenTypes.ANY_IDENTIFIER) {
+                builder.advanceLexer();
+            }
         }
 
         // Function name

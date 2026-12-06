@@ -47,6 +47,11 @@ public class EcmaScriptParserTest extends SimpleParsingTest<Object> {
         doTest(context, null);
     }
 
+    @Test
+    public void testGeneratorFunctions(Context context) throws Exception {
+        doTest(context, null);
+    }
+
     @Override
     protected LanguageFileType getFileType(Context context, Object o) {
         return JavaScriptFileType.INSTANCE;
