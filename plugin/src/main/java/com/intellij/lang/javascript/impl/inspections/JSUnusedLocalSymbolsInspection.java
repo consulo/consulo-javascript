@@ -32,6 +32,7 @@ import consulo.language.editor.inspection.localize.InspectionLocalize;
 import consulo.language.editor.rawHighlight.HighlightDisplayLevel;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
+import consulo.language.psi.PsiNamedElement;
 import consulo.language.psi.ResolveResult;
 import consulo.language.psi.resolve.ResolveState;
 import consulo.language.psi.util.PsiTreeUtil;
@@ -219,6 +220,9 @@ public class JSUnusedLocalSymbolsInspection extends JSInspection {
 
         try {
             unusedDeclarationsSet = new HashSet<>(unusedDeclarationsSet);
+            // the uses are collected while the elements are visited: the highlighting visits the visible range first, so
+            // a use below it may not be seen yet (runName() in a function of the body) - a declaration is checked again
+            unusedDeclarationsSet.removeIf(declaration -> declaration.isValid() && isUsedIn(node, declaration));
 
             int nonCounted = -2;
             int lastUsedParameterIndex = nonCounted;
@@ -334,6 +338,28 @@ public class JSUnusedLocalSymbolsInspection extends JSInspection {
         finally {
             node.putUserData(UNUSED_LOCAL_DECLARATIONS_SET_KEY, null);
         }
+    }
+
+    /**
+     * Whether a reference of the scope resolves to the declaration
+     */
+    @RequiredReadAction
+    private static boolean isUsedIn(PsiElement scope, PsiElement declaration) {
+        String name = declaration instanceof PsiNamedElement named ? named.getName() : null;
+        if (name == null) {
+            return false;
+        }
+        for (JSReferenceExpression reference : PsiTreeUtil.findChildrenOfType(scope, JSReferenceExpression.class)) {
+            if (reference.getQualifier() != null || !name.equals(reference.getReferencedName()) || reference.getParent() == declaration) {
+                continue;
+            }
+            for (ResolveResult result : reference.multiResolve(false)) {
+                if (declaration.equals(result.getElement())) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static void handleLocalDeclaration(JSNamedElement node) {
