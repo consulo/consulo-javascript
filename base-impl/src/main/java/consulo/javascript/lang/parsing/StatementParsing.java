@@ -255,6 +255,12 @@ public class StatementParsing extends Parsing {
         StatementParsing.LOG.assertTrue(builder.getTokenType() == JSTokenTypes.CATCH_KEYWORD);
         PsiBuilder.Marker block = builder.mark();
         builder.advanceLexer();
+        // catch { ... } - without a binding of the error (ES2019)
+        if (builder.getTokenType() == JSTokenTypes.LBRACE) {
+            parseBlock(builder);
+            block.done(JSElementTypes.CATCH_BLOCK);
+            return;
+        }
         Parsing.checkMatches(builder, JSTokenTypes.LPAR, JavaScriptLocalize.javascriptParserMessageExpectedLparen());
 
         IElementType identifierType = builder.getTokenType();

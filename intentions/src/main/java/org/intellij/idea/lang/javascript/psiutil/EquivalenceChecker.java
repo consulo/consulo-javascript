@@ -19,6 +19,7 @@ import com.intellij.lang.javascript.psi.*;
 import consulo.javascript.language.psi.JavaScriptType;
 import consulo.language.ast.IElementType;
 import consulo.language.psi.PsiElement;
+import org.jspecify.annotations.Nullable;
 
 public class EquivalenceChecker {
     private EquivalenceChecker() {
@@ -174,7 +175,11 @@ public class EquivalenceChecker {
             && areEqual(var1.getName(), var2.getName());
     }
 
-    private static boolean parametersAreEquivalent(JSParameter parameter1, JSParameter parameter2) {
+    private static boolean parametersAreEquivalent(@Nullable JSParameter parameter1, @Nullable JSParameter parameter2) {
+        // catch { ... } binds no parameter
+        if (parameter1 == null || parameter2 == null) {
+            return parameter1 == parameter2;
+        }
         return typesAreEquivalent(parameter1.getType(), parameter2.getType())
             && areEqual(parameter1.getName(), parameter2.getName());
     }

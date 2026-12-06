@@ -333,6 +333,67 @@ public class AmbientModuleResolveTest {
             "Notification", "enum.d.ts");
     }
 
+    /**
+     * A property typed by a class imported from a module re-exported by another name (child.stderr.on of @types/node:
+     * import { Readable } from "node:stream" - export = stream of "stream", the class of its namespace Stream).
+     */
+    @Test
+    public void testMemberOfImportedReexportedClass(CodeInsightTestFixture fixture) throws Exception {
+        fixture.addFileToProject(SRC + "types/stream.d.ts", """
+            declare module "stream" {
+                class Stream {
+                    pipe(): void;
+                }
+                namespace Stream {
+                    class Readable extends Stream {
+                        on(event: string, listener: (...args: any[]) => void): this;
+                    }
+                }
+                export = Stream;
+            }
+            declare module "node:stream" {
+                import stream = require("stream");
+                export = stream;
+            }
+            """);
+        fixture.addFileToProject(SRC + "types/child.d.ts", """
+            declare module "child_process" {
+                import { Readable } from "node:stream";
+                interface ChildProcess {
+                    stderr: Readable | null;
+                }
+                function spawn(command: string): ChildProcess;
+            }
+            """);
+        assertNamed(resolve(fixture, "child.js", "const cp = require('child_process');\nconst child = cp.spawn('a');\n"
+            + "child.stderr.o<caret>n('data', data => data);\n"), "on", "stream.d.ts");
+    }
+
+    /**
+     * The value of a call of a callable interface: token.onCancellationRequested(listener) of Event<T> - a Disposable.
+     */
+    @Test
+    public void testCallOfCallableInterface(CodeInsightTestFixture fixture) throws Exception {
+        fixture.addFileToProject(SRC + "types/events.d.ts", """
+            declare module 'vscode' {
+                export class Disposable {
+                    dispose(): any;
+                }
+                export interface Event<T> {
+                    (listener: (e: T) => any, thisArgs?: any): Disposable;
+                }
+                export interface CancellationToken {
+                    onCancellationRequested: Event<any>;
+                }
+                export namespace window {
+                    export function token(): CancellationToken;
+                }
+            }
+            """);
+        assertNamed(resolve(fixture, "event.js", "const vscode = require('vscode');\nconst token = vscode.window.token();\n"
+            + "const cancel = token.onCancellationRequested(() => {});\ncancel.dis<caret>pose();\n"), "dispose", "events.d.ts");
+    }
+
     private static PsiElement resolve(CodeInsightTestFixture fixture, String fileName, String text) throws Exception {
         fixture.configureByText(fileName, text);
         PsiReference reference = fixture.getReferenceAtCaretPositionWithAssertion();

@@ -52,6 +52,7 @@ import consulo.language.psi.util.LanguageCachedValueUtil;
 import consulo.language.psi.util.PsiTreeUtil;
 import consulo.language.util.IncorrectOperationException;
 import consulo.project.DumbService;
+import consulo.typescript.language.TypeScriptLanguage;
 import consulo.typescript.language.impl.module.TypeScriptAmbientModules;
 import consulo.typescript.language.impl.stub.TypeScriptStubElementTypes;
 import consulo.typescript.language.psi.TypeScriptTypes;
@@ -477,6 +478,15 @@ public final class TypeScriptResolveUtil {
                         return returned;
                     }
                 }
+                // a property of a callable type: token.onCancellationRequested(listener) of Event<T>
+                else if (result.getElement() instanceof JSVariable variable && variable.getContainingFile() != null
+                    && variable.getContainingFile().getLanguage() == TypeScriptLanguage.INSTANCE && visited.add(variable)) {
+                    JSClass type = resolveTypeAnnotationClass(variable);
+                    JSClass returned = type == null || !type.isInterface() ? null : resolveCallSignatureClass(type);
+                    if (returned != null) {
+                        return returned;
+                    }
+                }
             }
             return null;
         }
@@ -536,12 +546,12 @@ public final class TypeScriptResolveUtil {
         String typeName = getTypeName(function.getReturnTypeString());
         if (getGreenStub(function) != null && TypeScriptModuleUtil.isGlobalDeclaration(function)) {
             JSClass byStub = findDeclaredType(function, typeName);
-            if (byStub != null || typeName == null || typeName.indexOf('.') < 0) {
+            if (byStub != null || typeName == null || typeName.indexOf('.') < 0 && !isInDeclaredModule(function)) {
                 return byStub;
             }
         }
         ASTNode annotation = function.getNode().findChildByType(TypeScriptTypes.TYPE_ANNOTATION);
-        JSClass byReference = annotation == null ? null : resolveTypeClass(annotation.findChildByType(TypeScriptTypes.TYPE_REFERENCE));
+        JSClass byReference = annotation == null ? null : resolveTypeClass(findTypeReference(annotation));
         return byReference != null ? byReference : findGlobalType(function, typeName);
     }
 
@@ -688,9 +698,10 @@ public final class TypeScriptResolveUtil {
         if (getGreenStub(variable) != null && file != null && TypeScriptModuleUtil.isGlobalDeclaration(variable)) {
             String typeName = getTypeName(variable.getTypeString());
             JSClass byStub = findDeclaredType(variable, typeName);
-            // a qualified type the stub doesn't resolve (path.PlatformPath of a module declared by name): its reference,
-            // by the AST - a simple name is the stub's answer (the AST of lib.dom.d.ts isn't loaded)
-            if (byStub != null || typeName == null || typeName.indexOf('.') < 0) {
+            // a qualified type the stub doesn't resolve (path.PlatformPath of a module declared by name) or an imported
+            // one (Readable of import { Readable } from "node:stream" in a module declared by name): its reference, by
+            // the AST - else a simple name is the stub's answer (the AST of lib.dom.d.ts isn't loaded)
+            if (byStub != null || typeName == null || typeName.indexOf('.') < 0 && !isInDeclaredModule(variable)) {
                 return byStub;
             }
         }
@@ -698,9 +709,76 @@ public final class TypeScriptResolveUtil {
         if (annotation == null) {
             return null;
         }
-        JSClass byReference = resolveTypeClass(annotation.findChildByType(TypeScriptTypes.TYPE_REFERENCE));
+        JSClass byReference = resolveTypeClass(findTypeReference(annotation));
         // let s: string, let e: HTMLElement | null - a global type of the type text
         return byReference != null ? byReference : findGlobalType(variable, getTypeName(variable.getTypeString()));
+    }
+
+    /**
+     * Whether the declaration is in a module declared by name ({@code declare module "child_process" { ... }}), by the
+     * stub parents: its types may be imported from another module
+     */
+    @RequiredReadAction
+    private static boolean isInDeclaredModule(PsiElement declaration) {
+        for (PsiElement parent = PsiTreeUtil.getStubOrPsiParent(declaration); parent != null && !(parent instanceof PsiFile);
+             parent = PsiTreeUtil.getStubOrPsiParent(parent)) {
+            if (TypeScriptAmbientModules.isAmbientModule(parent)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The type reference of a type annotation: {@code Foo} of {@code : Foo}, also of {@code : Foo | null} - the single
+     * reference of a union besides null and undefined
+     */
+    @Nullable
+    private static ASTNode findTypeReference(ASTNode annotation) {
+        ASTNode reference = annotation.findChildByType(TypeScriptTypes.TYPE_REFERENCE);
+        if (reference != null) {
+            return reference;
+        }
+        ASTNode union = annotation.findChildByType(TypeScriptTypes.UNION_TYPE);
+        ASTNode single = null;
+        for (ASTNode child = union == null ? null : union.getFirstChildNode(); child != null; child = child.getTreeNext()) {
+            if (child.getElementType() == TypeScriptTypes.TYPE_REFERENCE) {
+                if (single != null) {
+                    return null;
+                }
+                single = child;
+            }
+            else if (child.getPsi() instanceof TypeScriptElementImpl && !isNullType(child.getText())) {
+                // another kind of type (an object type, a literal): not a single class
+                return null;
+            }
+        }
+        return single;
+    }
+
+    private static boolean isNullType(String text) {
+        String trimmed = text.trim();
+        return trimmed.equals("null") || trimmed.equals("undefined");
+    }
+
+    /**
+     * The class of the value a call of a callable interface returns: {@code Disposable} of
+     * {@code interface Event<T> { (listener: (e: T) => any): Disposable }}
+     */
+    @Nullable
+    @RequiredReadAction
+    private static JSClass resolveCallSignatureClass(JSClass jsClass) {
+        // the members of an interface are the children of its declaration
+        for (ASTNode child = jsClass.getNode().getFirstChildNode(); child != null; child = child.getTreeNext()) {
+            if (child.getElementType() == TypeScriptTypes.CALL_SIGNATURE_MEMBER) {
+                ASTNode annotation = child.findChildByType(TypeScriptTypes.TYPE_ANNOTATION);
+                JSClass returned = annotation == null ? null : resolveTypeClass(findTypeReference(annotation));
+                if (returned != null) {
+                    return returned;
+                }
+            }
+        }
+        return null;
     }
 
     /**

@@ -1,0 +1,6 @@
+try {
+    run();
+}
+catch {
+    retry();
+}

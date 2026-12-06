@@ -162,7 +162,11 @@ public class EquivalenceChecker {
         return statementsAreEquivalent(catchStatement1, catchStatement2);
     }
 
-    private static boolean parametersAreEquivalent(JSParameter parameter1, JSParameter parameter2) {
+    private static boolean parametersAreEquivalent(@Nullable JSParameter parameter1, @Nullable JSParameter parameter2) {
+        // catch { ... } binds no parameter
+        if (parameter1 == null || parameter2 == null) {
+            return parameter1 == parameter2;
+        }
         JavaScriptType type1 = parameter1.getType();
         JavaScriptType type2 = parameter2.getType();
         if (!typesAreEquivalent(type1, type2)) {
@@ -535,10 +539,11 @@ public class EquivalenceChecker {
     ) {
         IElementType sign1 = prefixExp1.getOperationSign();
         IElementType sign2 = prefixExp2.getOperationSign();
-        if (sign1 == null) {
-            return sign1 == sign2;
+        if (sign1 != sign2) {
+            return false;
         }
-        if (!sign1.equals(sign2)) {
+        // a prefix of no operation token (await): by its keyword, the operands still differ
+        if (sign1 == null && !prefixExp1.getFirstChild().getText().equals(prefixExp2.getFirstChild().getText())) {
             return false;
         }
         JSExpression operand1 = prefixExp1.getExpression();

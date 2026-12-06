@@ -42,6 +42,7 @@ import consulo.language.editor.inspection.ProblemsHolder;
 import consulo.language.editor.inspection.localize.InspectionLocalize;
 import consulo.language.editor.template.Template;
 import consulo.language.editor.template.TemplateManager;
+import consulo.language.ast.ASTNode;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
 import consulo.language.psi.ResolveResult;
@@ -624,7 +625,12 @@ public class JSUnresolvedFunctionInspection extends JSInspection {
         PsiFile containingFile,
         BiFunction<Object, Object, LocalizeValue> messageGenerator
     ) {
-        String parameterTypeResolved = JSImportHandlingUtil.resolveTypeName(p.getTypeString(), p);
+        String typeString = p.getTypeString();
+        // a type parameter (on<K extends keyof Events>(event: K)): any type of its constraint, not a class
+        if (typeString != null && isTypeParameter(p, typeString.trim())) {
+            return;
+        }
+        String parameterTypeResolved = JSImportHandlingUtil.resolveTypeName(typeString, p);
         checkExpressionIsAssignableToType(
             expr,
             parameterTypeResolved,
@@ -632,6 +638,33 @@ public class JSUnresolvedFunctionInspection extends JSInspection {
             containingFile,
             messageGenerator
         );
+    }
+
+    /**
+     * Whether the name is a type parameter of a declaration around the variable: of its function, of the class or
+     * interface of that function
+     */
+    @RequiredReadAction
+    private static boolean isTypeParameter(JSVariable variable, String name) {
+        for (PsiElement parent = variable.getParent(); parent != null && !(parent instanceof PsiFile); parent = parent.getParent()) {
+            if (!(parent instanceof JSFunction || parent instanceof JSClass)) {
+                continue;
+            }
+            JSGenericSignature typeParameters = PsiTreeUtil.getChildOfType(parent, JSGenericSignature.class);
+            for (ASTNode parameter = typeParameters == null ? null : typeParameters.getNode().getFirstChildNode(); parameter != null;
+                 parameter = parameter.getTreeNext()) {
+                // <K extends keyof T = string>: the name is the first word
+                String text = parameter.getText().trim();
+                int end = 0;
+                while (end < text.length() && Character.isJavaIdentifierPart(text.charAt(end))) {
+                    end++;
+                }
+                if (end > 0 && name.equals(text.substring(0, end))) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     @RequiredReadAction

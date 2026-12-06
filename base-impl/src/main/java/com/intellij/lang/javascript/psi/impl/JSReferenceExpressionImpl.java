@@ -46,6 +46,7 @@ import consulo.xml.language.psi.XmlToken;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -477,6 +478,19 @@ public class JSReferenceExpressionImpl extends JSExpressionImpl implements JSRef
                     return PsiElementResolveResult.createResults(members);
                 }
             }
+            else {
+                // a member of either value: (secure ? https : http).get(url)
+                List<JSReferenceExpression> branches = new ArrayList<>();
+                if (collectBranches(qualifier, branches)) {
+                    Set<PsiElement> members = new LinkedHashSet<>();
+                    for (JSReferenceExpression branch : branches) {
+                        members.addAll(JavaScriptModuleMembers.findMembers(branch, referencedName));
+                    }
+                    if (!members.isEmpty()) {
+                        return PsiElementResolveResult.createResults(members);
+                    }
+                }
+            }
 
             MyTypeProcessor processor = new MyTypeProcessor(referencedName, features, this);
             BaseJSSymbolProcessor.doEvalForExpr(qualifier, containingFile, processor);
@@ -518,6 +532,29 @@ public class JSReferenceExpressionImpl extends JSExpressionImpl implements JSRef
             }
             return results;
         }
+    }
+
+    /**
+     * The references a value may be: the branches of {@code c ? a : b} and {@code a || b}, in parentheses
+     *
+     * @return whether the expression is made of references only
+     */
+    @RequiredReadAction
+    private static boolean collectBranches(@Nullable JSExpression expression, List<JSReferenceExpression> branches) {
+        if (expression instanceof JSParenthesizedExpression parenthesized) {
+            return collectBranches(parenthesized.getInnerExpression(), branches);
+        }
+        if (expression instanceof JSConditionalExpression conditional) {
+            return collectBranches(conditional.getThen(), branches) && collectBranches(conditional.getElse(), branches);
+        }
+        if (expression instanceof JSBinaryExpression binary && binary.getOperationSign() == JSTokenTypes.OROR) {
+            return collectBranches(binary.getLOperand(), branches) && collectBranches(binary.getROperand(), branches);
+        }
+        if (expression instanceof JSReferenceExpression reference) {
+            branches.add(reference);
+            return true;
+        }
+        return false;
     }
 
     /**

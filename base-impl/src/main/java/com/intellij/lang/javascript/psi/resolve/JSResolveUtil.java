@@ -27,6 +27,7 @@ import com.intellij.lang.javascript.index.JSSymbolUtil;
 import com.intellij.lang.javascript.index.JSTypeEvaluateManager;
 import com.intellij.lang.javascript.index.JavaScriptIndex;
 import com.intellij.lang.javascript.psi.*;
+import consulo.javascript.psi.JavaScriptLambdaExpression;
 import com.intellij.lang.javascript.psi.impl.JSChangeUtil;
 import com.intellij.lang.javascript.psi.impl.JSFileImpl;
 import com.intellij.lang.javascript.psi.impl.JSReferenceExpressionImpl;
@@ -878,11 +879,19 @@ public class JSResolveUtil {
             if (elt == terminatingParent) {
                 return;
             }
-            elt = parentElement.getParent();
-            parentElement = elt.getParent(); // when walking a| = b, start from enclosing statement
-            if (parentElement instanceof JSExpressionStatement expr) {
-                elt = expr;
-                parentElement = expr.getParent();
+            PsiElement assignment = parentElement instanceof JSAssignmentExpression ? parentElement : parentElement.getParent();
+            if (assignment != null && assignment.getParent() instanceof JavaScriptLambdaExpression lambda) {
+                // the assignment is the body of an arrow function (data => errors += data): its parameters are in scope
+                elt = assignment;
+                parentElement = lambda;
+            }
+            else {
+                elt = parentElement.getParent();
+                parentElement = elt.getParent(); // when walking a| = b, start from enclosing statement
+                if (parentElement instanceof JSExpressionStatement expr) {
+                    elt = expr;
+                    parentElement = expr.getParent();
+                }
             }
             currentScope = elt;
         }

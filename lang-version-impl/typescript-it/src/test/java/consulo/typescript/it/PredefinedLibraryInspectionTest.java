@@ -92,6 +92,45 @@ public class PredefinedLibraryInspectionTest {
     }
 
     /**
+     * A function of either module: (secure ? https : http).get(...) - the overloads of both, not any get by name.
+     */
+    @Test
+    public void testMemberOfConditionalModule(CodeInsightTestFixture fixture) throws Exception {
+        fixture.addFileToProject(CodeInsightTestFixture.SOURCE_ROOT + "/types/web.d.ts", """
+            declare module "https" {
+                export function get(url: string, options: object, callback?: (response: object) => void): object;
+            }
+            declare module "http" {
+                export function get(url: string, options: object, callback?: (response: object) => void): object;
+            }
+            """);
+        fixture.configureByText("either.js", "const http = require('http');\nconst https = require('https');\n"
+            + "function f(url) {\n    (url.startsWith('http:') ? http : https).get(url, {}, response => {});\n}\n");
+        assertEquals(List.of(), problems(fixture, PARAMETERS));
+    }
+
+    /**
+     * A parameter typed by a type parameter of the method (on<K extends keyof Events>(event: K)): not a class to check.
+     */
+    @Test
+    public void testTypeParameterArgument(CodeInsightTestFixture fixture) throws Exception {
+        fixture.addFileToProject(CodeInsightTestFixture.SOURCE_ROOT + "/types/streams.d.ts", """
+            declare module "streams" {
+                interface Events {
+                    error: (error: Error) => void;
+                }
+                class Output {
+                    on<K extends keyof Events>(event: K, listener: Events[K]): this;
+                }
+                function create(): Output;
+            }
+            """);
+        fixture.configureByText("events.js", "const streams = require('streams');\nconst output = streams.create();\n"
+            + "output.on('error', error => {});\n");
+        assertEquals(List.of(), problems(fixture, ARGUMENT_TYPE));
+    }
+
+    /**
      * The highlighted texts of the problems.
      */
     private static List<String> problems(CodeInsightTestFixture fixture, String key) throws Exception {

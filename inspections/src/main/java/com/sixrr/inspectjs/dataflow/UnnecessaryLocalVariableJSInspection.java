@@ -81,11 +81,19 @@ public class UnnecessaryLocalVariableJSInspection extends JavaScriptInspection {
             }
             JSReferenceExpression reference =
                 (JSReferenceExpression) initializer;
+            // a member of another object (vscode.debug.activeDebugSession) may change: the variable keeps its value
+            if (reference.getQualifier() != null) {
+                return false;
+            }
             PsiElement referent = reference.resolve();
             if (referent == null) {
                 return false;
             }
             if (!(referent instanceof JSVariable)) {
+                return false;
+            }
+            // a copy of a local variable or a parameter of the same function only: a global may change meanwhile
+            if (PsiTreeUtil.getParentOfType(referent, JSFunction.class) != PsiTreeUtil.getParentOfType(variable, JSFunction.class)) {
                 return false;
             }
             JSBlockStatement containingScope = PsiTreeUtil.getParentOfType(variable, JSBlockStatement.class);

@@ -83,6 +83,16 @@ public class JavaScriptBlockScopeTest {
         assertEquals(text.indexOf("data =>"), ReadAction.compute(target::getTextOffset));
     }
 
+    /**
+     * The parameter of an arrow function whose body is an assignment: data => errors += data.
+     */
+    @Test
+    public void testArrowParameterInAssignmentBody(CodeInsightTestFixture fixture) throws Exception {
+        String text = "let errors = '';\n['a'].forEach(data => errors += da<caret>ta.length);\n";
+        PsiElement target = PredefinedLibraryResolveTest.resolve(fixture, "js", text);
+        assertEquals(text.indexOf("data =>"), ReadAction.compute(target::getTextOffset));
+    }
+
     private static void assertUnresolved(CodeInsightTestFixture fixture, String text) throws Exception {
         fixture.configureByText("app" + Integer.toHexString(text.hashCode()) + ".js", text);
         PsiReference reference = fixture.getReferenceAtCaretPositionWithAssertion();
