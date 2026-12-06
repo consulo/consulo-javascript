@@ -4,11 +4,13 @@ import consulo.application.ReadAction;
 import consulo.it.CodeInsightTestFixture;
 import consulo.it.HeadlessProjectExtension;
 import consulo.language.psi.PsiElement;
+import consulo.language.psi.PsiFile;
 import consulo.language.psi.PsiReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
@@ -113,6 +115,24 @@ public class JavaScriptBlockScopeTest {
             + "const bitmaps = colorBitmaps([]);\nconst data = bitmaps.cb<caret>dt;\n";
         PsiElement target = PredefinedLibraryResolveTest.resolve(fixture, "js", text);
         assertEquals(text.indexOf("cbdt }"), ReadAction.compute(target::getTextOffset));
+    }
+
+    /**
+     * A member of a class of a file outside of the source folders (a module with a content root only): the resolve scope
+     * hasn't the file, the class is the one new refers to.
+     */
+    @Test
+    public void testClassOutsideOfSourceFolder(CodeInsightTestFixture fixture) throws Exception {
+        String text = "class OutsideView {\n  load(refresh) {\n    return refresh;\n  }\n}\n"
+            + "function register() {\n  const view = new OutsideView();\n  return params => view.load(params);\n}\n";
+        PsiFile file = fixture.addFileToProject("outside.js", text);
+        ReadAction.run(() -> {
+            PsiReference reference = file.findReferenceAt(text.indexOf("load(params)"));
+            assertNotNull(reference);
+            PsiElement target = reference.resolve();
+            assertNotNull(target);
+            assertEquals(text.indexOf("load(refresh)"), target.getTextOffset());
+        });
     }
 
     private static void assertUnresolved(CodeInsightTestFixture fixture, String text) throws Exception {

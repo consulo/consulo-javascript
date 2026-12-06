@@ -77,6 +77,16 @@ public class PredefinedLibraryInspectionTest {
     }
 
     /**
+     * An async method of JavaScript returns a promise.
+     */
+    @Test
+    public void testAsyncMethodReturnsPromise(CodeInsightTestFixture fixture) throws Exception {
+        fixture.configureByText("async.js", "class AsyncView {\n  async load(refresh) {\n    return refresh;\n  }\n}\n"
+            + "const view = new AsyncView();\nview.load(false).then(() => {});\nview.load(false).missing();\n");
+        assertEquals(List.of("missing"), problems(fixture, "unresolved.function.name"));
+    }
+
+    /**
      * The overloads of a function of a module declared by name: each is wrapped by its export statement.
      */
     @Test

@@ -68,11 +68,14 @@ public class JSFileElementType extends IStubFileElementType<JSFileStub> {
     }
 
     /**
-     * The name and the exports of the file: a subclass writes its own data after them
+     * The name, the stub version and the exports of the file: a subclass writes its own data after them.
+     * The version is there for the stub indexes: the platform updates them only for a file whose serialized stubs
+     * changed, so a version which only indexes other names would leave the indexes of the files as they were.
      */
     @Override
     public void serialize(JSFileStub stub, StubOutputStream dataStream) throws IOException {
         dataStream.writeName(stub.getName());
+        dataStream.writeVarInt(getStubVersion());
         List<JSModuleExport> exports = stub.getExports();
         dataStream.writeVarInt(exports.size());
         for (JSModuleExport export : exports) {
@@ -87,9 +90,10 @@ public class JSFileElementType extends IStubFileElementType<JSFileStub> {
     }
 
     /**
-     * Reads the exports written by {@link #serialize}, after the name
+     * Reads the version and the exports written by {@link #serialize}, after the name
      */
     protected static List<JSModuleExport> readExports(StubInputStream dataStream) throws IOException {
+        dataStream.readVarInt();
         int count = dataStream.readVarInt();
         List<JSModuleExport> exports = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
@@ -106,10 +110,11 @@ public class JSFileElementType extends IStubFileElementType<JSFileStub> {
     /**
      * 49: the exports of an ES module in the file stub
      * 50: the exports of a CommonJS module (module.exports = { ... }, exports.x = ...)
+     * 51: the version in the file stub; generator functions, spread in object literals, catch without a parameter
      */
     @Override
     public int getStubVersion() {
-        int[] version = new int[]{50};
+        int[] version = new int[]{51};
         JavaScriptIndexer.EP_NAME.forEachExtensionSafe(javaScriptIndexer -> version[0]++);
         return version[0];
     }

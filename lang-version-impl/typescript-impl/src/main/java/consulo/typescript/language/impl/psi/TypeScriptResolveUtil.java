@@ -493,6 +493,10 @@ public final class TypeScriptResolveUtil {
                     // a function of JavaScript: the class of a value it returns (Buffer of Buffer.concat(...))
                     if (jsFunction.getReturnTypeString() == null && jsFunction.getContainingFile() != null
                         && jsFunction.getContainingFile().getLanguage() != TypeScriptLanguage.INSTANCE) {
+                        // an async one returns a promise of it: load().then(...)
+                        if (JSResolveUtil.isAsync(jsFunction)) {
+                            return findGlobalType(call, "Promise");
+                        }
                         for (JSExpression value : JSResolveUtil.getReturnedValues(jsFunction)) {
                             JSClass valueClass = evaluateClass(value, visited);
                             if (valueClass != null) {

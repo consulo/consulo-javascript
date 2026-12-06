@@ -278,6 +278,13 @@ abstract public class BaseJSSymbolProcessor implements PsiScopeProcessor {
         if (rawQualifier instanceof JSNewExpression newExpression) {
             JSExpression methodExpr = newExpression.getMethodExpression();
             if (methodExpr != null) {
+                // the class itself, not a class found by its name: the resolve scope has no files outside of the source
+                // folders (a module with a content root only), nor is the name unique
+                if (methodExpr instanceof JSReferenceExpression classReference
+                    && classReference.resolve() instanceof JSClass jsClass && !jsClass.isInterface()) {
+                    addType(jsClass.getQualifiedName(), typeProcessor, context, jsClass);
+                    return;
+                }
                 String text = methodExpr.getText();
                 // new Image() with declare var Image: { new (): HTMLImageElement } (TypeScript): the constructed type
                 String constructedType = methodExpr instanceof JSReferenceExpression methodReference

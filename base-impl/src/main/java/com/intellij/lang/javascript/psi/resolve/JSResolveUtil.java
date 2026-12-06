@@ -1916,6 +1916,25 @@ public class JSResolveUtil {
     }
 
     /**
+     * Whether a call of the function of JavaScript returns a promise: {@code async load() {}}, not an async generator
+     */
+    @RequiredReadAction
+    public static boolean isAsync(JSFunction function) {
+        boolean async = false;
+        for (ASTNode child = function.getNode().getFirstChildNode(); child != null; child = child.getTreeNext()) {
+            IElementType type = child.getElementType();
+            if (type == JSTokenTypes.MULT || type == JSTokenTypes.ANY_IDENTIFIER) {
+                return false;
+            }
+            async |= type == JSTokenTypes.ASYNC_KEYWORD;
+            if (child.getPsi() instanceof JSParameterList) {
+                break;
+            }
+        }
+        return async;
+    }
+
+    /**
      * The values a function of JavaScript may return: the expressions of its return statements (not of the functions in
      * it) and of an arrow function's expression body, each branch of {@code c ? a : b} and {@code a || b}
      */
