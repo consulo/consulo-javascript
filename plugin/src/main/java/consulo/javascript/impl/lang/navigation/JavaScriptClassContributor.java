@@ -13,12 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.javascript.impl.lang.navigation;
 
 import com.intellij.lang.javascript.psi.JSClass;
 import consulo.annotation.component.ExtensionImpl;
-import consulo.application.util.function.Processor;
 import consulo.content.scope.SearchScope;
 import consulo.ide.navigation.GotoClassOrTypeContributor;
 import consulo.javascript.language.psi.stub.JavaScriptIndexKeys;
@@ -28,10 +26,10 @@ import consulo.language.psi.stub.IdFilter;
 import consulo.language.psi.stub.StubIndex;
 import consulo.navigation.NavigationItem;
 import consulo.project.Project;
-
 import org.jspecify.annotations.Nullable;
 
 import java.util.Collection;
+import java.util.function.Predicate;
 
 /**
  * @author VISTALL
@@ -39,16 +37,12 @@ import java.util.Collection;
 @ExtensionImpl
 public class JavaScriptClassContributor implements GotoClassOrTypeContributor {
     @Override
-    public void processNames(Processor<String> processor, SearchScope searchScope, @Nullable IdFilter idFilter) {
+    public void processNames(Predicate<String> processor, SearchScope searchScope, @Nullable IdFilter idFilter) {
         StubIndex.getInstance().processAllKeys(JavaScriptIndexKeys.CLASSES_BY_NAME, processor, (GlobalSearchScope)searchScope, idFilter);
     }
 
     @Override
-    public void processElementsWithName(
-        String name,
-        Processor<NavigationItem> processor,
-        FindSymbolParameters findSymbolParameters
-    ) {
+    public void processElementsWithName(String name, Predicate<NavigationItem> processor, FindSymbolParameters findSymbolParameters) {
         Project project = findSymbolParameters.getProject();
         Collection<JSClass> elements = StubIndex.getElements(
             JavaScriptIndexKeys.CLASSES_BY_NAME,
@@ -60,7 +54,7 @@ public class JavaScriptClassContributor implements GotoClassOrTypeContributor {
         );
 
         for (JSClass element : elements) {
-            if (!processor.process(element)) {
+            if (!processor.test(element)) {
                 break;
             }
         }

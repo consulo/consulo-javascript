@@ -13,22 +13,21 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package com.intellij.lang.javascript.flex;
 
+import consulo.annotation.DeprecationInfo;
 import consulo.annotation.component.ComponentScope;
 import consulo.annotation.component.ExtensionAPI;
-import consulo.application.util.function.Processor;
 import consulo.component.extension.ExtensionPointName;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiNamedElement;
-import consulo.language.psi.scope.GlobalSearchScope;
-import consulo.annotation.DeprecationInfo;
 import consulo.language.psi.resolve.PsiScopeProcessor;
+import consulo.language.psi.scope.GlobalSearchScope;
 import consulo.project.Project;
 import consulo.virtualFileSystem.VirtualFile;
-
 import org.jspecify.annotations.Nullable;
+
+import java.util.function.Predicate;
 
 /**
  * @author yole
@@ -48,7 +47,7 @@ public interface JSResolveHelper {
     boolean processPackage(
         String packageQualifierText,
         String resolvedName,
-        Processor<VirtualFile> processor,
+        Predicate<VirtualFile> processor,
         GlobalSearchScope globalSearchScope,
         Project project
     );

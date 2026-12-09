@@ -23,24 +23,20 @@ import com.intellij.lang.javascript.flex.XmlBackedJSClassImpl;
 import com.intellij.lang.javascript.psi.*;
 import com.intellij.lang.javascript.psi.impl.JSClassBase;
 import com.intellij.lang.javascript.psi.impl.JSStubElementImpl;
+import consulo.annotation.access.RequiredReadAction;
 import consulo.application.util.CachedValue;
 import consulo.application.util.CachedValueProvider;
 import consulo.application.util.CachedValuesManager;
 import consulo.application.util.UserDataCache;
-import consulo.application.util.function.Processor;
 import consulo.component.extension.Extensions;
 import consulo.javascript.lang.psi.impl.resolve.JavaScriptVersionWithHelper;
 import consulo.javascript.lang.psi.impl.resolve.ResolveHelper;
-import consulo.language.psi.PsiElement;
-import consulo.language.psi.StubBasedPsiElement;
-import consulo.language.psi.PsiFile;
-import consulo.language.psi.PsiModificationTracker;
-import consulo.language.psi.PsiNamedElement;
+import consulo.language.psi.*;
 import consulo.language.psi.resolve.PsiScopeProcessor;
 import consulo.language.psi.resolve.ResolveState;
 import consulo.language.version.LanguageVersion;
-import consulo.util.dataholder.Key;
 import consulo.util.lang.ref.Ref;
+import consulo.util.lang.ref.SimpleReference;
 import consulo.xml.descriptor.XmlElementDescriptor;
 import consulo.xml.language.psi.XmlFile;
 import consulo.xml.language.psi.XmlTag;
@@ -51,6 +47,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 
 /**
  * @author Maxim.Mossienko
@@ -102,7 +99,7 @@ public class JSImportHandlingUtil {
             return null;
         }
 
-        Ref<JSImportedElementResolveResult> resultRef = new Ref<JSImportedElementResolveResult>();
+        SimpleReference<JSImportedElementResolveResult> resultRef = new SimpleReference<>();
 
         String name1 = name;
         JSResolveUtil.walkOverStructure(
@@ -184,6 +181,7 @@ public class JSImportHandlingUtil {
         return result;
     }
 
+    @RequiredReadAction
     private static JSQualifiedNamedElement resolveTypeNameInTheSamePackage(String str, PsiElement context) {
         String packageQualifierText = JSResolveUtil.findPackageStatementQualifier(context);
         String candidateText = packageQualifierText != null ? packageQualifierText + "." + str : str;
@@ -203,9 +201,8 @@ public class JSImportHandlingUtil {
         return null;
     }
 
-    public static
-    @Nullable
-    JSImportedElementResolveResult resolveTypeNameUsingImports(JSReferenceExpression expr) {
+    @RequiredReadAction
+    public static @Nullable JSImportedElementResolveResult resolveTypeNameUsingImports(JSReferenceExpression expr) {
         if (expr.getQualifier() != null) {
             return null;
         }
@@ -220,9 +217,8 @@ public class JSImportHandlingUtil {
         return _resolveTypeName(expr.getText(), expr);
     }
 
-    private static
-    @Nullable
-    JSImportedElementResolveResult resolveTypeNameUsingImports(String referencedName, PsiNamedElement parent) {
+    @RequiredReadAction
+    private static @Nullable JSImportedElementResolveResult resolveTypeNameUsingImports(String referencedName, PsiNamedElement parent) {
         LanguageVersion languageVersion = parent.getLanguageVersion();
         if (languageVersion instanceof JavaScriptVersionWithHelper javaScriptVersionWithHelper) {
             ResolveHelper helper = javaScriptVersionWithHelper.getHelper();
@@ -321,17 +317,18 @@ public class JSImportHandlingUtil {
         return null;
     }
 
-    private static boolean processInlineComponentsInScope(XmlBackedJSClassImpl context, Processor<XmlBackedJSClassImpl> processor) {
+    private static boolean processInlineComponentsInScope(XmlBackedJSClassImpl context, Predicate<XmlBackedJSClassImpl> processor) {
         XmlTag rootTag = ((XmlFile)context.getContainingFile()).getDocument().getRootTag();
         boolean recursive = XmlBackedJSClassImpl.isInlineComponentTag(context.getParent());
         for (XmlBackedJSClassImpl inlineComponent : XmlBackedJSClassImpl.getChildInlineComponents(rootTag, recursive)) {
-            if (!processor.process(inlineComponent)) {
+            if (!processor.test(inlineComponent)) {
                 return false;
             }
         }
         return true;
     }
 
+    @RequiredReadAction
     private static JSImportedElementResolveResult checkTheSamePackageOrGlobal(String referencedName, PsiNamedElement parent) {
         JSQualifiedNamedElement jsClass = resolveTypeNameInTheSamePackage(referencedName, parent);
 
@@ -346,10 +343,9 @@ public class JSImportHandlingUtil {
     }
 
     public static boolean importClass(PsiScopeProcessor processor, PsiNamedElement parent) {
-        if (processor instanceof ResolveProcessor resolveProcessor && resolveProcessor.isLocalResolve()) {
+        if (!(processor instanceof ResolveProcessor resolveProcessor) || resolveProcessor.isLocalResolve()) {
             return false;
         }
-        ResolveProcessor resolveProcessor = (ResolveProcessor)processor;
         String s = resolveProcessor.getName();
 
         if (s != null) {
@@ -453,6 +449,7 @@ public class JSImportHandlingUtil {
             );
         }
 
+        @RequiredReadAction
         private static void collect(Map<String, Object> result, PsiElement owner, Set<PsiFile> visitedIncludes) {
             PsiElement[] children = PsiElement.EMPTY_ARRAY;
 
@@ -480,7 +477,6 @@ public class JSImportHandlingUtil {
 
             for (PsiElement c : children) {
                 if (c instanceof JSImportStatement s) {
-
                     if (s.getImportText() != null) {
                         FlexImportSupport.appendToMap(result, s);
                     }
