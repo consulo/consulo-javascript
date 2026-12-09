@@ -40,7 +40,8 @@ public class JSIntroduceVariableDialog extends JSBaseIntroduceDialog implements 
     private JComboBox myVarType;
     private JLabel myVariableTypeLabel;
 
-    private static IntroducedVarType ourLastIntroduceType = IntroducedVarType.VAR;
+    // the kind of variable introduced last, in the dialog or in place, which the next one starts as
+    static IntroducedVarType ourLastIntroduceType = IntroducedVarType.VAR;
     private IntroducedVarType myIntroducedVarType;
 
     @RequiredUIAccess

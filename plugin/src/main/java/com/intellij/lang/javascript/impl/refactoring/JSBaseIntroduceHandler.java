@@ -48,10 +48,12 @@ import consulo.project.ui.wm.WindowManager;
 import consulo.ui.annotation.RequiredUIAccess;
 import consulo.ui.ex.awt.DialogWrapper;
 import consulo.undoRedo.CommandProcessor;
+import consulo.util.lang.ref.SimpleReference;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * @author ven
@@ -151,16 +153,44 @@ public abstract class JSBaseIntroduceHandler<T extends JSElement, S extends Base
         JSElement scope = findIntroducedScope(expression);
         LOG.assertTrue(scope != null);
         JSExpression[] occurrences = findExpressionOccurrences(scope, expression);
-        S settings = getSettings(project, editor, expression, occurrences);
-        if (settings == null) {
-            return;
-        }
+        chooseSettings(project, editor, expression, occurrences, settings -> introduce(project, editor, expression, occurrences, settings));
+    }
 
+    /**
+     * Asks how to introduce - in a dialog by default - and goes on with the answer, unless the user cancelled.
+     */
+    @RequiredUIAccess
+    protected void chooseSettings(Project project, Editor editor, JSExpression expression, JSExpression[] occurrences, Consumer<S> then) {
+        S settings = getSettings(project, editor, expression, occurrences);
+        if (settings != null) {
+            then.accept(settings);
+        }
+    }
+
+    @RequiredUIAccess
+    protected void introduce(Project project, Editor editor, JSExpression expression, JSExpression[] occurrences, S settings) {
+        SimpleReference<IntroduceResult> result = SimpleReference.create();
         CommandProcessor.getInstance().newCommand()
             .project(project)
             .name(LocalizeValue.ofNullable(getRefactoringName()))
             .inWriteAction()
-            .run(() -> doRefactoring(project, editor, new BaseIntroduceContext<>(expression, occurrences, settings)));
+            .run(() -> result.set(doRefactoring(project, editor, new BaseIntroduceContext<>(expression, occurrences, settings))));
+        if (!result.isNull()) {
+            afterIntroduce(project, editor, settings, result.get());
+        }
+    }
+
+    /**
+     * What the refactoring put in: the declaration, and the references to it which replaced the expression.
+     */
+    protected record IntroduceResult(JSVarStatement declaration, List<JSExpression> references) {
+    }
+
+    /**
+     * Called once the declaration is in, outside of the command which put it there.
+     */
+    @RequiredUIAccess
+    protected void afterIntroduce(Project project, Editor editor, S settings, IntroduceResult result) {
     }
 
     protected static final class BaseIntroduceContext<S> {
@@ -229,9 +259,10 @@ public abstract class JSBaseIntroduceHandler<T extends JSElement, S extends Base
 
     protected abstract D createDialog(Project project, JSExpression expression, JSExpression[] occurrences);
 
+    @Nullable
     @RequiredWriteAction
     @SuppressWarnings("unchecked")
-    private void doRefactoring(Project project, Editor editor, BaseIntroduceContext<S> introduceContext) {
+    private IntroduceResult doRefactoring(Project project, Editor editor, BaseIntroduceContext<S> introduceContext) {
         S settings = introduceContext.settings;
         JSExpression expression = introduceContext.expression;
         JSExpression[] occurrences = introduceContext.occurences;
@@ -270,6 +301,9 @@ public abstract class JSBaseIntroduceHandler<T extends JSElement, S extends Base
 
                 // Adding declaration to anchorStatement may invalidate original expression so we need to find it in new tree
                 T jsStatement = addStatementBefore(anchorStatement, declaration);
+                if (jsStatement instanceof JSVarStatement added) {
+                    declaration = added;
+                }
 
                 if (!expression.isValid()) {
                     T newAnchorStatement = (T)PsiTreeUtil.getNextSiblingOfType(jsStatement, anchorStatement.getClass());
@@ -306,11 +340,14 @@ public abstract class JSBaseIntroduceHandler<T extends JSElement, S extends Base
             }
 
             JSExpression refExpr = JSChangeUtil.createExpressionFromText(project, settings.getVariableName());
+            List<JSExpression> references = new ArrayList<>();
             if (replaceAllOccurences) {
                 List<JSExpression> toHighight = new ArrayList<>();
                 for (JSExpression occurence : occurrences) {
                     if (occurence != expression || !replacedOriginal) {
-                        toHighight.add(occurence.replace(refExpr));
+                        JSExpression reference = (JSExpression)occurence.replace(refExpr);
+                        references.add(reference);
+                        toHighight.add(reference);
                     }
                     else {
                         toHighight.add(declaration.getVariables()[0].getInitializer());
@@ -320,11 +357,13 @@ public abstract class JSBaseIntroduceHandler<T extends JSElement, S extends Base
                 highlightOccurences(project, editor, toHighight.toArray(new JSExpression[toHighight.size()]));
             }
             else if (!replacedOriginal) {
-                expression.replace(refExpr);
+                references.add((JSExpression)expression.replace(refExpr));
             }
+            return new IntroduceResult(declaration, references);
         }
         catch (IncorrectOperationException e) {
             LOG.error(e);
+            return null;
         }
     }
 

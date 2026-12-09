@@ -39,6 +39,8 @@ import consulo.ui.ex.awt.Messages;
 import consulo.ui.ex.awt.util.Alarm;
 import consulo.util.lang.ref.SimpleReference;
 
+import org.jspecify.annotations.Nullable;
+
 import javax.swing.*;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
@@ -108,7 +110,16 @@ public abstract class JSBaseIntroduceDialog extends DialogWrapper implements Bas
 
     @RequiredReadAction
     protected String suggestCandidateName(JSExpression mainOccurrence) {
-        String s = evaluateCandidate(mainOccurrence);
+        return suggestName(mainOccurrence);
+    }
+
+    /**
+     * The name an expression suggests for a variable holding it: what it calls or refers to, or the type it has.
+     */
+    @Nullable
+    @RequiredReadAction
+    public static String suggestName(JSExpression expression) {
+        String s = evaluateCandidate(expression);
         return s != null ? s.replace('.', '_') : null;
     }
 
