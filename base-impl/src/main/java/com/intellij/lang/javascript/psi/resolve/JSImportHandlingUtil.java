@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package com.intellij.lang.javascript.psi.resolve;
 
 import com.intellij.lang.javascript.JavaScriptSupportLoader;
@@ -35,7 +34,6 @@ import consulo.language.psi.*;
 import consulo.language.psi.resolve.PsiScopeProcessor;
 import consulo.language.psi.resolve.ResolveState;
 import consulo.language.version.LanguageVersion;
-import consulo.util.lang.ref.Ref;
 import consulo.util.lang.ref.SimpleReference;
 import consulo.xml.descriptor.XmlElementDescriptor;
 import consulo.xml.language.psi.XmlFile;
@@ -298,7 +296,7 @@ public class JSImportHandlingUtil {
                 return new JSImportedElementResolveResult(jsClass.getQualifiedName(), jsClass, null);
             }
 
-            Ref<JSImportedElementResolveResult> result = new Ref<JSImportedElementResolveResult>();
+            SimpleReference<JSImportedElementResolveResult> result = new SimpleReference<>();
             processInlineComponentsInScope(
                 xmlBackedJSClass,
                 inlineComponent -> {

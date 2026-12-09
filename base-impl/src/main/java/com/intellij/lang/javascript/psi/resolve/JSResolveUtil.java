@@ -1148,12 +1148,11 @@ public class JSResolveUtil {
      */
     @RequiredReadAction
     private static boolean iterateOverriddenMethodsUp(JSFunction function, Predicate<JSClass> processor, boolean allowDirectParent) {
-        if (!(findParent(function) instanceof JSClass jsClass)) {
+        if (!(findParent(function) instanceof JSClass directParent)) {
             return false;
         }
-        PsiElement directParent = jsClass;
 
-        for (JSClass clazz = jsClass; true; ) {
+        for (JSClass clazz = directParent; ; ) {
             if ((allowDirectParent || directParent != clazz) && !processor.test(clazz)) {
                 return true;
             }
