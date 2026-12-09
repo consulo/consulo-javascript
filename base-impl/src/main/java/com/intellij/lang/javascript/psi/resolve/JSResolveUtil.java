@@ -27,25 +27,25 @@ import com.intellij.lang.javascript.index.JSSymbolUtil;
 import com.intellij.lang.javascript.index.JSTypeEvaluateManager;
 import com.intellij.lang.javascript.index.JavaScriptIndex;
 import com.intellij.lang.javascript.psi.*;
-import consulo.javascript.psi.JavaScriptLambdaExpression;
 import com.intellij.lang.javascript.psi.impl.JSChangeUtil;
 import com.intellij.lang.javascript.psi.impl.JSFileImpl;
 import com.intellij.lang.javascript.psi.impl.JSReferenceExpressionImpl;
 import com.intellij.lang.javascript.psi.impl.JSStubElementImpl;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.access.RequiredWriteAction;
+import consulo.application.progress.ProgressManager;
 import consulo.application.util.*;
-import consulo.application.util.function.Processor;
 import consulo.component.extension.Extensions;
 import consulo.content.scope.SearchScope;
+import consulo.javascript.impl.library.JavaScriptLibraries;
 import consulo.javascript.language.JavaScriptVersionUtil;
 import consulo.javascript.language.psi.JavaScriptType;
 import consulo.javascript.language.psi.JavaScriptTypeElement;
-import consulo.application.progress.ProgressManager;
-import consulo.javascript.psi.JSTypeOnlyDeclaration;
-import consulo.javascript.impl.library.JavaScriptLibraries;
 import consulo.javascript.language.psi.stub.JavaScriptIndexKeys;
+import consulo.javascript.psi.JSTypeOnlyDeclaration;
 import consulo.javascript.psi.JavaScriptImportStatementBase;
+import consulo.javascript.psi.JavaScriptLambdaExpression;
+import consulo.javascript.psi.resolve.JSContextDeclarationsProvider;
 import consulo.language.ast.ASTNode;
 import consulo.language.ast.IElementType;
 import consulo.language.ast.TokenSet;
@@ -54,7 +54,6 @@ import consulo.language.file.inject.VirtualFileWindow;
 import consulo.language.file.light.LightVirtualFile;
 import consulo.language.impl.psi.LightElement;
 import consulo.language.inject.InjectedLanguageManager;
-import consulo.javascript.psi.resolve.JSContextDeclarationsProvider;
 import consulo.language.psi.*;
 import consulo.language.psi.resolve.PsiScopeProcessor;
 import consulo.language.psi.resolve.ResolveState;
@@ -87,6 +86,7 @@ import consulo.xml.language.psi.*;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
+import java.util.function.Predicate;
 
 /**
  * @author max, maxim.mossienko
@@ -642,19 +642,19 @@ public class JSResolveUtil {
         return result;
     }
 
-    static boolean walkOverStructure(PsiElement context, Processor<PsiNamedElement> processor) {
+    static boolean walkOverStructure(PsiElement context, Predicate<PsiNamedElement> processor) {
         PsiNamedElement parent = getStructureParent(context, false);
 
         if (parent instanceof JSClass jsClass) {
             PsiElement forcedContext = jsClass.getUserData(contextKey);
 
-            if (forcedContext instanceof XmlBackedJSClassImpl xmlBackedJSClass && !processor.process(xmlBackedJSClass)) {
+            if (forcedContext instanceof XmlBackedJSClassImpl xmlBackedJSClass && !processor.test(xmlBackedJSClass)) {
                 return false;
             }
         }
 
         while (parent != null) {
-            if (!processor.process(parent)) {
+            if (!processor.test(parent)) {
                 return false;
             }
 
@@ -705,7 +705,7 @@ public class JSResolveUtil {
                     new ParameterizedCachedValueProvider<Set<String>, JSElement>() {
                         @Override
                         public CachedValueProvider.Result<Set<String>> compute(JSElement context) {
-                            class MyProcessor extends ResolveProcessor implements Processor<PsiNamedElement> {
+                            class MyProcessor extends ResolveProcessor implements Predicate<PsiNamedElement> {
                                 Set<String> openedNses;
 
                                 public MyProcessor() {
@@ -714,7 +714,7 @@ public class JSResolveUtil {
                                 }
 
                                 @Override
-                                public boolean process(PsiNamedElement psiNamedElement) {
+                                public boolean test(PsiNamedElement psiNamedElement) {
                                     if (psiNamedElement instanceof JSElement element) {
                                         processDeclarationsInScope(element, this, ResolveState.initial(), element, element);
                                     }
@@ -1093,7 +1093,7 @@ public class JSResolveUtil {
     @RequiredReadAction
     public static JSClass findDeclaringClass(JSFunction method) {
         SimpleReference<JSClass> lastVisitedClass = new SimpleReference<>();
-        iterateOverridenMethodsUp(
+        iterateOverriddenMethodsUp(
             method,
             jsClass -> {
                 lastVisitedClass.set(jsClass);
@@ -1124,17 +1124,13 @@ public class JSResolveUtil {
     /**
      * @return true if processor said enough
      */
-    private static boolean visitAllImplementedInterfaces(
-        JSClass clazz,
-        Collection<JSClass> visited,
-        Processor<JSClass> processor
-    ) {
+    private static boolean visitAllImplementedInterfaces(JSClass clazz, Collection<JSClass> visited, Predicate<JSClass> processor) {
         if (visited.contains(clazz)) {
             return true;
         }
         if (clazz.isInterface()) {
             visited.add(clazz);
-            if (!processor.process(clazz)) {
+            if (!processor.test(clazz)) {
                 return true;
             }
         }
@@ -1151,15 +1147,13 @@ public class JSResolveUtil {
      * @return true if processor said enough
      */
     @RequiredReadAction
-    private static boolean iterateOverridenMethodsUp(JSFunction function, Processor<JSClass> processor, boolean allowDirectParent) {
-        PsiElement clazz = findParent(function);
-        if (!(clazz instanceof JSClass)) {
+    private static boolean iterateOverriddenMethodsUp(JSFunction function, Predicate<JSClass> processor, boolean allowDirectParent) {
+        if (!(findParent(function) instanceof JSClass directParent)) {
             return false;
         }
-        PsiElement directParent = clazz;
 
-        while (true) {
-            if ((allowDirectParent || directParent != clazz) && !processor.process((JSClass)clazz)) {
+        for (JSClass clazz = directParent; ; ) {
+            if ((allowDirectParent || directParent != clazz) && !processor.test(clazz)) {
                 return true;
             }
 
@@ -1169,16 +1163,15 @@ public class JSResolveUtil {
             }
 
             // TODO check signature
-            JSNamedElement overridenMethod = findOverriddenMethod(function, (JSClass)clazz);
-            if (!(overridenMethod instanceof JSFunction)) {
+            if (!(findOverriddenMethod(function, clazz) instanceof JSFunction overriddenMethod)) {
                 return false;
             }
-            function = (JSFunction)overridenMethod;
+            function = overriddenMethod;
 
-            clazz = findParent(function);
-            if (!(clazz instanceof JSClass)) {
+            if (!(findParent(function) instanceof JSClass parentClass)) {
                 return false;
             }
+            clazz = parentClass;
         }
     }
 
@@ -1256,7 +1249,7 @@ public class JSResolveUtil {
 
                         if (elementParent instanceof JSClass anotherClass && resolvedElementParent instanceof JSClass) {
                             Collection<JSClass> visitedInterfaces = new HashSet<>();
-                            return iterateOverridenMethodsUp(
+                            return iterateOverriddenMethodsUp(
                                 fun,
                                 jsClass -> {
                                     if (anotherClass.isInterface()) {
@@ -1394,10 +1387,7 @@ public class JSResolveUtil {
     }
 
     @RequiredReadAction
-    public static JSExpression getRealRefExprQualifierFromResult(
-        JSReferenceExpression expr,
-        JSImportedElementResolveResult resolved
-    ) {
+    public static JSExpression getRealRefExprQualifierFromResult(JSReferenceExpression expr, JSImportedElementResolveResult resolved) {
         return ((JSReferenceExpression)JSChangeUtil.createExpressionFromText(expr.getProject(), resolved.qualifiedName)).getQualifier();
     }
 
@@ -1455,7 +1445,7 @@ public class JSResolveUtil {
     }
 
     @RequiredReadAction
-    private static PsiElement findClassByQName(String link, final Project project, GlobalSearchScope searchScope) {
+    private static PsiElement findClassByQName(String link, Project project, GlobalSearchScope searchScope) {
         synchronized (project) {
             if (DumbService.isDumb(project)) {
                 return null;

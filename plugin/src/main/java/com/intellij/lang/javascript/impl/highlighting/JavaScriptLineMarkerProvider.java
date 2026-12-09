@@ -26,7 +26,6 @@ import consulo.annotation.component.ExtensionImpl;
 import consulo.application.Application;
 import consulo.application.ReadAction;
 import consulo.application.progress.ProgressManager;
-import consulo.application.util.function.Processor;
 import consulo.application.util.query.CollectionQuery;
 import consulo.application.util.query.Query;
 import consulo.javascript.language.JavaScriptLanguage;
@@ -50,6 +49,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * @author Maxim.Mossienko
@@ -259,12 +259,12 @@ public class JavaScriptLineMarkerProvider implements LineMarkerProvider {
 
             Query<JSClass> classQuery = JSClassSearch.searchClassInheritors(clazz, methods != null);
 
-            classQuery.forEach(new Processor<>() {
+            classQuery.forEach(new Predicate<>() {
                 boolean addedClassMarker;
                 final Set<JSFunction> methodsClone = methods == null || clazz.isInterface() ? null : new HashSet<>(methods);
 
                 @Override
-                public boolean process(JSClass jsClass) {
+                public boolean test(JSClass jsClass) {
                     if (!addedClassMarker) {
                         result.add(new LineMarkerInfo<>(
                             clazz,
@@ -352,7 +352,7 @@ public class JavaScriptLineMarkerProvider implements LineMarkerProvider {
                             PlatformIconGroup.gutterImplementingmethod(),
                             Pass.LINE_MARKERS,
                             jsFunction -> "Implementation of " + jsFunction.getName() + " in " +
-                                ((NavigationItem)implementedFunction.getParent()).getName(),
+                                ((NavigationItem) implementedFunction.getParent()).getName(),
                             (e, elt) -> {
                                 JSFunction implementedFunction1 = findImplementedFunction(elt);
                                 if (implementedFunction1 != null) {
@@ -382,14 +382,14 @@ public class JavaScriptLineMarkerProvider implements LineMarkerProvider {
         }
         final SimpleReference<JSFunction> result = new SimpleReference<>();
         JSResolveUtil.processInterfaceMethods(
-            (JSClass)clazz,
+            (JSClass) clazz,
             new JSResolveUtil.CollectMethodsToImplementProcessor(
                 implementingFunction.getName(),
                 implementingFunction
             ) {
                 @Override
                 protected boolean process(ResolveProcessor processor) {
-                    result.set((JSFunction)processor.getResult());
+                    result.set((JSFunction) processor.getResult());
                     return false;
                 }
             }

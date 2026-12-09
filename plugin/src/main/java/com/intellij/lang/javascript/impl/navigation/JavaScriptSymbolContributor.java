@@ -13,14 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package com.intellij.lang.javascript.impl.navigation;
 
 import com.intellij.lang.javascript.JavaScriptSupportLoader;
 import com.intellij.lang.javascript.psi.JSQualifiedNamedElement;
 import com.intellij.lang.javascript.psi.resolve.JSResolveUtil;
+import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.component.ExtensionImpl;
-import consulo.application.util.function.Processor;
 import consulo.content.scope.SearchScope;
 import consulo.ide.navigation.GotoSymbolContributor;
 import consulo.javascript.language.psi.stub.JavaScriptIndexKeys;
@@ -33,10 +32,10 @@ import consulo.language.psi.stub.StubIndex;
 import consulo.navigation.NavigationItem;
 import consulo.project.Project;
 import consulo.util.io.FileUtil;
-
 import org.jspecify.annotations.Nullable;
 
 import java.util.Collection;
+import java.util.function.Predicate;
 
 /**
  * @author maxim
@@ -44,39 +43,28 @@ import java.util.Collection;
 @ExtensionImpl
 public class JavaScriptSymbolContributor implements GotoSymbolContributor {
     @Override
-    public void processNames(Processor<String> processor, SearchScope searchScope, @Nullable IdFilter idFilter) {
-        StubIndex.getInstance().processAllKeys(JavaScriptIndexKeys.ELEMENTS_BY_NAME, processor, (GlobalSearchScope)searchScope, idFilter);
+    public void processNames(Predicate<String> processor, SearchScope searchScope, @Nullable IdFilter idFilter) {
+        StubIndex.getInstance().processAllKeys(JavaScriptIndexKeys.ELEMENTS_BY_NAME, processor, (GlobalSearchScope) searchScope, idFilter);
 
         FileBasedIndex.getInstance().processAllKeys(
             FilenameIndex.NAME,
-            new Processor<String>() {
-                @Override
-                public boolean process(String s) {
-                    if (JavaScriptSupportLoader.isFlexMxmFile(s)) {
-                        return processor.process(FileUtil.getNameWithoutExtension(s));
-                    }
-                    return true;
-                }
-            },
+            s -> !JavaScriptSupportLoader.isFlexMxmFile(s) || processor.test(FileUtil.getNameWithoutExtension(s)),
             searchScope,
             idFilter
         );
     }
 
     @Override
-    public void processElementsWithName(
-        String name,
-        Processor<NavigationItem> processor,
-        FindSymbolParameters findSymbolParameters
-    ) {
+    @RequiredReadAction
+    public void processElementsWithName(String name, Predicate<NavigationItem> processor, FindSymbolParameters findSymbolParameters) {
         Project project = findSymbolParameters.getProject();
 
-        GlobalSearchScope scope = (GlobalSearchScope)findSymbolParameters.getSearchScope();
+        GlobalSearchScope scope = (GlobalSearchScope) findSymbolParameters.getSearchScope();
 
         Collection<JSQualifiedNamedElement> result = JSResolveUtil.findElementsByName(name, project, scope);
 
         for (JSQualifiedNamedElement element : result) {
-            if (!processor.process(element)) {
+            if (!processor.test(element)) {
                 break;
             }
         }
