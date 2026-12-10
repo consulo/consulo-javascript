@@ -447,6 +447,7 @@ public class EcmaScriptStatementParsing extends StatementParsing {
                 attributeListMarker = null;
             }
 
+            remapKeywordMethodName(builder);
             IElementType tokenType = builder.getTokenType();
             if (tokenType != JSTokenTypes.IDENTIFIER && tokenType != JSTokenTypes.MULT) {
                 if (attributeListMarker != null) {
@@ -479,7 +480,7 @@ public class EcmaScriptStatementParsing extends StatementParsing {
 
                 // async m() {} / async *m() {}
                 if (isContextKeyword(builder, JSTokenTypes.ASYNC_KEYWORD)
-                    && (builder.lookAhead(1) == JSTokenTypes.MULT || JSTokenTypes.IDENTIFIER_TOKENS_SET.contains(builder.lookAhead(1)))) {
+                    && (builder.lookAhead(1) == JSTokenTypes.MULT || isMethodName(builder, 1))) {
                     advanceContextKeyword(builder, JSTokenTypes.ASYNC_KEYWORD);
                 }
 
@@ -490,10 +491,12 @@ public class EcmaScriptStatementParsing extends StatementParsing {
                     if (isContextKeyword(
                         builder,
                         JSTokenTypes.GET_SET_TOKEN_SET
-                    ) != null && builder.lookAhead(1) == JSTokenTypes.IDENTIFIER) {
+                    ) != null && isMethodName(builder, 1)) {
                         advanceContextKeyword(builder, JSTokenTypes.GET_SET_TOKEN_SET);
                     }
                 }
+
+                remapKeywordMethodName(builder);
 
                 if (!JSTokenTypes.IDENTIFIER_TOKENS_SET.contains(builder.getTokenType())) {
                     builder.error(JavaScriptLocalize.javascriptParserMessageExpectedIdentifier());
@@ -529,14 +532,35 @@ public class EcmaScriptStatementParsing extends StatementParsing {
         getFunctionParsing().parseFunctionNoMarker(builder, expressionContext, functionMarker);
     }
 
+    /**
+     * The name of a method at the step: an identifier, or a keyword followed by the parameters ({@code delete() {}})
+     */
+    private static boolean isMethodName(PsiBuilder builder, int step) {
+        IElementType type = builder.lookAhead(step);
+        return type == JSTokenTypes.IDENTIFIER || JSTokenTypes.KEYWORDS.contains(type) && builder.lookAhead(step + 1) == JSTokenTypes.LPAR;
+    }
+
+    /**
+     * A keyword naming a method ({@code delete() {}}, {@code static() {}}) is an identifier
+     */
+    private static void remapKeywordMethodName(PsiBuilder builder) {
+        if (JSTokenTypes.KEYWORDS.contains(builder.getTokenType()) && builder.lookAhead(1) == JSTokenTypes.LPAR) {
+            builder.remapCurrentToken(JSTokenTypes.IDENTIFIER);
+        }
+    }
+
     private boolean expectStaticKeywordExpected(PsiBuilder builder) {
         IElementType tokenType = builder.getTokenType();
         if (tokenType == JSTokenTypes.STATIC_KEYWORD) {
+            // static() {} is a method named static
+            if (builder.lookAhead(1) == JSTokenTypes.LPAR) {
+                return false;
+            }
             builder.advanceLexer();
             return true;
         }
         else if (isContextKeyword(builder, TokenSet.create(JSTokenTypes.STATIC_KEYWORD)) != null) {
-            if (builder.lookAhead(1) == JSTokenTypes.IDENTIFIER) {
+            if (isMethodName(builder, 1)) {
                 advanceContextKeyword(builder, TokenSet.create(JSTokenTypes.STATIC_KEYWORD));
                 return true;
             }
