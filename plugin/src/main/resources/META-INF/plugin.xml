@@ -16,7 +16,7 @@
 
 <consulo-plugin url="https://github.com/consulo/consulo-javascript">
 	<id>consulo.javascript</id>
-	<name>JavaScript</name>
+	<name>JavaScript &amp; TypeScript</name>
 	<version>SNAPSHOT</version>
 	<category>Custom Languages</category>
 	<vendor>JetBrains &amp; consulo.io</vendor>
