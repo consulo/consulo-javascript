@@ -160,6 +160,71 @@ public class TypeScriptParserUtil extends GeneratedParserUtilBase {
     }
 
     /**
+     * A union type, an intersection type or a single type ({@code '|'? intersection ('|' intersection)*}, where an
+     * intersection is {@code '&'? type ('&' type)*}): {@code &} binds tighter, {@code A & B | C} is {@code (A & B) | C}.
+     * <p>
+     * Every operand is parsed once. An ordered choice {@code union_type | intersection_type | type} parses the first
+     * operand of every type three times, so the time grows threefold with each nested type: the zod schema types of
+     * astro's {@code .d.ts} files ({@code ZodUnion<readonly [ZodObject<{ ... }>, ...]>}) didn't finish parsing.
+     */
+    public static boolean unionOrIntersectionType(PsiBuilder b, int level, Parser operand) {
+        if (!recursion_guard_(b, level, "unionOrIntersectionType")) {
+            return false;
+        }
+        PsiBuilder.Marker union = b.mark();
+        boolean leading = consumeToken(b, TypeScriptTypes.OR);
+        if (!intersectionOrOperand(b, level + 1, operand)) {
+            union.rollbackTo();
+            return false;
+        }
+        int operands = 1;
+        while (nextTokenIs(b, TypeScriptTypes.OR)) {
+            PsiBuilder.Marker separator = b.mark();
+            consumeToken(b, TypeScriptTypes.OR);
+            if (!intersectionOrOperand(b, level + 1, operand)) {
+                separator.rollbackTo();
+                break;
+            }
+            separator.drop();
+            operands++;
+        }
+        if (leading || operands > 1) {
+            union.done(TypeScriptTypes.UNION_TYPE);
+        }
+        else {
+            union.drop();
+        }
+        return true;
+    }
+
+    private static boolean intersectionOrOperand(PsiBuilder b, int level, Parser operand) {
+        PsiBuilder.Marker intersection = b.mark();
+        boolean leading = consumeToken(b, TypeScriptTypes.AND);
+        if (!operand.parse(b, level + 1)) {
+            intersection.rollbackTo();
+            return false;
+        }
+        int operands = 1;
+        while (nextTokenIs(b, TypeScriptTypes.AND)) {
+            PsiBuilder.Marker separator = b.mark();
+            consumeToken(b, TypeScriptTypes.AND);
+            if (!operand.parse(b, level + 1)) {
+                separator.rollbackTo();
+                break;
+            }
+            separator.drop();
+            operands++;
+        }
+        if (leading || operands > 1) {
+            intersection.done(TypeScriptTypes.INTERSECTION_TYPE);
+        }
+        else {
+            intersection.drop();
+        }
+        return true;
+    }
+
+    /**
      * A reserved word used as a member name: remapped to IDENTIFIER, so the declaration has a name like any other.
      */
     public static boolean keywordAsName(PsiBuilder b, int level) {

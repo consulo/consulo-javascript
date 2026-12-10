@@ -788,11 +788,17 @@ type_annotation ::= ':' (type_predicate | type_expression)
 type_predicate ::= ASSERTS_KEYWORD? (IDENTIFIER | THIS_KEYWORD) IS_KEYWORD type_expression
   | ASSERTS_KEYWORD (IDENTIFIER | THIS_KEYWORD)
 
-private union_or_intersection_type ::= union_type | intersection_type | primary_type_or_array
+// parsed by TypeScriptParserUtil.unionOrIntersectionType: each operand once, '&' binds tighter than '|'
+// (the ordered choice union_type | intersection_type | primary_type_or_array parsed every type three times:
+// exponential in the nesting of the types)
+private union_or_intersection_type ::= <<unionOrIntersectionType primary_type_or_array>>
 
-union_type ::= '|'? primary_type_or_array ('|' primary_type_or_array)+
+// the element types and the PSI of the types built by unionOrIntersectionType
+union_type ::= '|'? intersection_operand ('|' intersection_operand)+
 
 intersection_type ::= '&'? primary_type_or_array ('&' primary_type_or_array)+
+
+private intersection_operand ::= intersection_type | primary_type_or_array
 
 // T[], T[K]
 private primary_type_or_array ::= primary_type type_suffix*

@@ -4,6 +4,7 @@ import consulo.language.file.LanguageFileType;
 import consulo.test.junit.impl.language.SimpleParsingTest;
 import consulo.typescript.TypeScriptFileType;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 /**
  * @author VISTALL
@@ -131,6 +132,16 @@ public class TypeScriptParserTest extends SimpleParsingTest<Object> {
 
     @Test
     public void testClassStaticBlock(Context context) throws Exception {
+        doTest(context, null);
+    }
+
+    /**
+     * Unions and intersections: {@code &} binds tighter than {@code |}, a leading separator. The nested tuples and
+     * object types (like the zod schema types of astro's {@code .d.ts} files) took exponential time to parse.
+     */
+    @Test
+    @Timeout(30)
+    public void testUnionIntersectionTypes(Context context) throws Exception {
         doTest(context, null);
     }
 
