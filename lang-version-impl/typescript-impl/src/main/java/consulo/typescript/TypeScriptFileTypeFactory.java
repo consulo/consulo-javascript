@@ -28,6 +28,7 @@ import consulo.virtualFileSystem.fileType.FileTypeFactory;
 public class TypeScriptFileTypeFactory extends FileTypeFactory {
     @Override
     public void createFileTypes(FileTypeConsumer consumer) {
-        consumer.consume(TypeScriptFileType.INSTANCE);
+        // mts / cts: the TypeScript of an ECMAScript / CommonJS module
+        consumer.consume(TypeScriptFileType.INSTANCE, "ts;mts;cts");
     }
 }

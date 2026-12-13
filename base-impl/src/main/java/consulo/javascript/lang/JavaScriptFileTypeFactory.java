@@ -30,6 +30,7 @@ import consulo.virtualFileSystem.fileType.FileTypeFactory;
 public class JavaScriptFileTypeFactory extends FileTypeFactory {
     @Override
     public void createFileTypes(FileTypeConsumer consumer) {
-        consumer.consume(JavaScriptFileType.INSTANCE);
+        // mjs: an ECMAScript module, cjs: a CommonJS module of Node.js
+        consumer.consume(JavaScriptFileType.INSTANCE, "js;mjs;cjs");
     }
 }

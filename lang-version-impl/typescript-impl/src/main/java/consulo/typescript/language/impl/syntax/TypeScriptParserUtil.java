@@ -228,7 +228,9 @@ public class TypeScriptParserUtil extends GeneratedParserUtilBase {
      * A reserved word used as a member name: remapped to IDENTIFIER, so the declaration has a name like any other.
      */
     public static boolean keywordAsName(PsiBuilder b, int level) {
-        if (!KEYWORD_NAMES.contains(b.getTokenType())) {
+        // no token at the end of the file: Set.of rejects a null
+        IElementType tokenType = b.getTokenType();
+        if (tokenType == null || !KEYWORD_NAMES.contains(tokenType)) {
             return false;
         }
         b.remapCurrentToken(JSTokenTypes.IDENTIFIER);

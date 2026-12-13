@@ -16,6 +16,11 @@ public class TypeScriptParserTest extends SimpleParsingTest<Object> {
     }
 
     @Test
+    public void testUnclosedObjectType(Context context) throws Exception {
+        doTest(context, null);
+    }
+
+    @Test
     public void testSimple(Context context) throws Exception {
         doTest(context, null);
     }
