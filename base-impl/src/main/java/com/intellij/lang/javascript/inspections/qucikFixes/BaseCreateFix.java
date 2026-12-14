@@ -16,6 +16,8 @@
 
 package com.intellij.lang.javascript.inspections.qucikFixes;
 
+import java.util.concurrent.CompletableFuture;
+import consulo.ui.UIAccess;
 import com.intellij.lang.javascript.flex.XmlBackedJSClassImpl;
 import com.intellij.lang.javascript.psi.*;
 import com.intellij.lang.javascript.psi.impl.JSChangeUtil;
@@ -96,8 +98,7 @@ public abstract class BaseCreateFix implements LocalQuickFix {
             }
         }
 
-        Editor editor = getEditor(project, realFile);
-        if (editor == null) {
+        if (!FileModificationService.getInstance().prepareFileForWrite(realFile)) {
             return;
         }
 
@@ -236,19 +237,34 @@ public abstract class BaseCreateFix implements LocalQuickFix {
                     offset += anchorFileContext.getTextOffset();
                 }
             }
-            editor.getCaretModel().moveToOffset(offset);
-            templateManager.startTemplate(editor, template);
+            int templateOffset = offset;
+            UIAccess uiAccess = UIAccess.current();
+            // the editor is not available at once, the template is started when the file is opened
+            openEditorAsync(project, realFile).whenCompleteAsync((editor, error) -> {
+                if (error != null || editor == null || editor.isDisposed() || project.isDisposed()
+                    || templateOffset > editor.getDocument().getTextLength()) {
+                    return;
+                }
+                editor.getCaretModel().moveToOffset(templateOffset);
+                templateManager.startTemplate(editor, template);
+            }, uiAccess);
         }
     }
 
-    @Nullable
-    public static Editor getEditor(Project project, PsiFile realFile) {
+    /**
+     * @return a future of the editor of the file, it gives null when the file cannot be written or opened
+     */
+    public static CompletableFuture<@Nullable Editor> getEditorAsync(Project project, PsiFile realFile) {
         if (!FileModificationService.getInstance().prepareFileForWrite(realFile)) {
-            return null;
+            return CompletableFuture.completedFuture(null);
         }
 
+        return openEditorAsync(project, realFile);
+    }
+
+    private static CompletableFuture<@Nullable Editor> openEditorAsync(Project project, PsiFile realFile) {
         return FileEditorManager.getInstance(project)
-            .openTextEditor(OpenFileDescriptorFactory.getInstance(project).builder(realFile.getVirtualFile()).build(), true);
+            .openTextEditorAsync(OpenFileDescriptorFactory.getInstance(project).builder(realFile.getVirtualFile()).build(), true);
     }
 
     @RequiredReadAction

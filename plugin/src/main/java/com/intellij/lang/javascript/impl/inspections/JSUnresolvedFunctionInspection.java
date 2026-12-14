@@ -16,6 +16,7 @@
 
 package com.intellij.lang.javascript.impl.inspections;
 
+import consulo.ui.UIAccess;
 import com.intellij.lang.javascript.JSTokenTypes;
 import com.intellij.lang.javascript.JavaScriptSupportLoader;
 import com.intellij.lang.javascript.flex.XmlBackedJSClassImpl;
@@ -802,20 +803,25 @@ public class JSUnresolvedFunctionInspection extends JSInspection {
         @RequiredUIAccess
         public void applyFix(Project project, ProblemDescriptor descriptor) {
             PsiElement element = descriptor.getPsiElement();
-            Editor editor = BaseCreateFix.getEditor(project, element.getContainingFile());
-            if (editor == null) {
-                return;
-            }
-
             String shortenedType = JSResolveUtil.getShortenedType(this.type, element);
             TemplateManager templateManager = TemplateManager.getInstance(project);
             Template template = templateManager.createTemplate("", "", shortenedType + "($SELECTION$)");
             template.setToReformat(true);
 
             int offset = element.getTextOffset();
-            editor.getSelectionModel().setSelection(offset, offset + element.getTextLength());
-            editor.getCaretModel().moveToOffset(offset);
-            templateManager.startTemplate(editor, element.getText(), template);
+            int length = element.getTextLength();
+            String text = element.getText();
+            UIAccess uiAccess = UIAccess.current();
+            // the editor is not available at once, the template is started when the file is opened
+            BaseCreateFix.getEditorAsync(project, element.getContainingFile()).whenCompleteAsync((editor, error) -> {
+                if (error != null || editor == null || editor.isDisposed() || project.isDisposed()
+                    || offset + length > editor.getDocument().getTextLength()) {
+                    return;
+                }
+                editor.getSelectionModel().setSelection(offset, offset + length);
+                editor.getCaretModel().moveToOffset(offset);
+                templateManager.startTemplate(editor, text, template);
+            }, uiAccess);
         }
     }
 }

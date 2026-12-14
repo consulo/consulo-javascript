@@ -16,6 +16,8 @@
 
 package com.intellij.lang.javascript.impl.highlighting;
 
+import consulo.navigation.NavigationRequest;
+import consulo.navigation.NavigationRunner;
 import com.intellij.lang.javascript.impl.search.JSFunctionsSearch;
 import com.intellij.lang.javascript.psi.*;
 import com.intellij.lang.javascript.psi.resolve.JSResolveUtil;
@@ -356,7 +358,7 @@ public class JavaScriptLineMarkerProvider implements LineMarkerProvider {
                             (e, elt) -> {
                                 JSFunction implementedFunction1 = findImplementedFunction(elt);
                                 if (implementedFunction1 != null) {
-                                    implementedFunction1.navigate(true);
+                                    NavigationRunner.navigate(implementedFunction1, NavigationRequest.of(elt.getProject(), true).withEvent(e));
                                 }
                             }
                         ));

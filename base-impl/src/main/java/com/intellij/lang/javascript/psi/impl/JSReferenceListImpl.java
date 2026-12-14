@@ -105,7 +105,7 @@ public class JSReferenceListImpl extends JSStubElementImpl<JSReferenceListStub> 
                 JSClass clazz = (JSClass)_clazz;
 
                 if (text.equals(clazz.getQualifiedName())) {
-                    if (clazz.canNavigate()) {
+                    if (clazz.calcNavigateOptions().canNavigate()) {
                         supers.add(index, clazz);
                     }
                     else {

@@ -1,5 +1,9 @@
 package consulo.javascript.debugger.cdt;
 
+import consulo.util.concurrent.coroutine.Coroutine;
+import consulo.navigation.NavigationResult;
+import consulo.navigation.NavigationRequest;
+import consulo.navigation.Navigatable;
 import consulo.javascript.debugger.cdt.sourcemap.SourceMapLoader;
 import consulo.javascript.debugger.cdt.sourcemap.SourceMap;
 import com.github.kklisura.cdt.protocol.events.debugger.ScriptParsed;
@@ -101,10 +105,10 @@ public class CDTScript implements JavaScriptFileInfo {
     }
 
     @Override
-    public void navigate(boolean focus) {
-        VirtualFile file = toVirtualFile();
-        if (file != null) {
-            OpenFileDescriptorFactory.getInstance(myProject).newBuilder(file).build().navigate(focus);
-        }
+    public Coroutine<NavigationRequest, NavigationResult> navigateAsync() {
+        return Navigatable.navigationTo(request -> {
+            VirtualFile file = toVirtualFile();
+            return file == null ? null : OpenFileDescriptorFactory.getInstance(myProject).newBuilder(file).build();
+        });
     }
 }

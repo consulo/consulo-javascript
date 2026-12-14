@@ -16,6 +16,7 @@
 
 package com.intellij.lang.javascript.impl.inspections;
 
+import consulo.navigation.NavigationRunner;
 import com.intellij.lang.javascript.JSTokenTypes;
 import com.intellij.lang.javascript.psi.*;
 import com.intellij.lang.javascript.psi.util.JSUtils;
@@ -215,7 +216,7 @@ public class JSUndeclaredVariableInspection extends JSInspection {
                 catch (IncorrectOperationException e) {
                     e.printStackTrace();
                 }
-                myFile.navigate(true);
+                NavigationRunner.navigate(project, myFile, true);
             }
         }
     }

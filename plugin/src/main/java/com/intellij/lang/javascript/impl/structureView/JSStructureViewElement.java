@@ -16,6 +16,10 @@
 
 package com.intellij.lang.javascript.impl.structureView;
 
+import consulo.util.concurrent.coroutine.Coroutine;
+import consulo.navigation.NavigationResult;
+import consulo.navigation.NavigationRequest;
+import consulo.navigation.NavigateOptions;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.document.util.TextRange;
 import consulo.fileEditor.structureView.StructureViewTreeElement;
@@ -57,18 +61,14 @@ public class JSStructureViewElement implements StructureViewTreeElement {
     }
 
     @Override
-    public void navigate(boolean requestFocus) {
-        ((Navigatable)myElement).navigate(requestFocus);
+    public Coroutine<NavigationRequest, NavigationResult> navigateAsync() {
+        return ((Navigatable)myElement).navigateAsync();
     }
 
     @Override
-    public boolean canNavigate() {
-        return ((Navigatable)myElement).canNavigate();
-    }
-
-    @Override
-    public boolean canNavigateToSource() {
-        return canNavigate();
+    @RequiredReadAction
+    public NavigateOptions calcNavigateOptions() {
+        return NavigateOptions.of(((Navigatable)myElement).calcNavigateOptions().canNavigate());
     }
 
     @Override

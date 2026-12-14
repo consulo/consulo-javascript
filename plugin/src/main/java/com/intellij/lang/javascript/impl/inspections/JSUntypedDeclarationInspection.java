@@ -16,6 +16,7 @@
 
 package com.intellij.lang.javascript.impl.inspections;
 
+import consulo.ui.UIAccess;
 import com.intellij.lang.javascript.JavaScriptSupportLoader;
 import com.intellij.lang.javascript.inspections.qucikFixes.BaseCreateFix;
 import com.intellij.lang.javascript.psi.*;
@@ -145,8 +146,6 @@ public class JSUntypedDeclarationInspection extends JSInspection {
                 .builder(containingFile.getVirtualFile())
                 .offset(anchor.getTextRange().getEndOffset())
                 .build();
-            openDescriptor.navigate(true);
-            Editor textEditor = FileEditorManager.getInstance(project).getSelectedTextEditor();
             TemplateManager templateManager = TemplateManager.getInstance(project);
 
             Template t = templateManager.createTemplate("", "");
@@ -184,7 +183,14 @@ public class JSUntypedDeclarationInspection extends JSInspection {
                 }
             }
 
-            templateManager.startTemplate(textEditor, t);
+            UIAccess uiAccess = UIAccess.current();
+            // the editor is not available at once, the template is started when the file is opened
+            FileEditorManager.getInstance(project).openTextEditorAsync(openDescriptor, true).whenCompleteAsync((textEditor, error) -> {
+                if (error != null || textEditor == null || textEditor.isDisposed() || project.isDisposed()) {
+                    return;
+                }
+                templateManager.startTemplate(textEditor, t);
+            }, uiAccess);
         }
     }
 }

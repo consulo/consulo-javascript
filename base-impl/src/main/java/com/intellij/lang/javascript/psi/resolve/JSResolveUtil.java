@@ -16,6 +16,7 @@
 
 package com.intellij.lang.javascript.psi.resolve;
 
+import consulo.navigation.NavigateOptions;
 import com.intellij.javascript.documentation.JSDocumentationProvider;
 import com.intellij.javascript.documentation.JSDocumentationUtils;
 import com.intellij.lang.javascript.JSElementTypes;
@@ -2808,8 +2809,8 @@ public class JSResolveUtil {
         }
 
         @Override
-        public boolean canNavigate() {
-            return false;
+        public NavigateOptions calcNavigateOptions() {
+            return NavigateOptions.NONE;
         }
 
         @Override

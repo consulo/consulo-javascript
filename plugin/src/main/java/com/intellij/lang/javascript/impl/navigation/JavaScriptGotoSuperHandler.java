@@ -19,6 +19,7 @@
  */
 package com.intellij.lang.javascript.impl.navigation;
 
+import consulo.navigation.NavigationRunner;
 import com.intellij.lang.javascript.psi.*;
 import com.intellij.lang.javascript.psi.resolve.JSResolveUtil;
 import com.intellij.lang.javascript.psi.resolve.ResolveProcessor;
@@ -73,7 +74,7 @@ public class JavaScriptGotoSuperHandler implements GotoSuperActionHander {
                     parent instanceof JSClass jsClass ? jsClass : parent.getContainingFile(),
                     qName,
                     (processor, scope, className) -> {
-                        ((NavigationItem)processor.getResult()).navigate(true);
+                        NavigationRunner.navigate(project, (NavigationItem)processor.getResult(), true);
                         return false;
                     }
                 );
@@ -89,7 +90,7 @@ public class JavaScriptGotoSuperHandler implements GotoSuperActionHander {
                     new JSResolveUtil.CollectMethodsToImplementProcessor(function.getName(), function) {
                         @Override
                         protected boolean process(ResolveProcessor processor) {
-                            ((NavigationItem)processor.getResult()).navigate(true);
+                            NavigationRunner.navigate(project, (NavigationItem)processor.getResult(), true);
                             return true;
                         }
                     }
@@ -103,7 +104,7 @@ public class JavaScriptGotoSuperHandler implements GotoSuperActionHander {
                 return;
             }
             if (classes.length == 1) {
-                classes[0].navigate(true);
+                NavigationRunner.navigate(project, classes[0], true);
             }
             else {
                 JBPopup psiElementPopup = PopupNavigationUtil.getPsiElementPopup(classes, "Choose super class or interface");

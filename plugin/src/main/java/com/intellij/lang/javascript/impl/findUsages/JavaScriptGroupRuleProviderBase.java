@@ -16,6 +16,11 @@
 
 package com.intellij.lang.javascript.impl.findUsages;
 
+import consulo.util.concurrent.coroutine.Coroutine;
+import consulo.navigation.NavigationResult;
+import consulo.navigation.NavigationRequest;
+import consulo.navigation.NavigateOptions;
+import consulo.navigation.Navigatable;
 import com.intellij.lang.javascript.psi.JSNamedElement;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.dataContext.DataSink;
@@ -127,20 +132,14 @@ abstract class JavaScriptGroupRuleProviderBase<T extends JSNamedElement> impleme
         }
 
         @Override
-        public void navigate(boolean focus) throws UnsupportedOperationException {
-            if (canNavigate()) {
-                getElement().navigate(focus);
-            }
+        public Coroutine<NavigationRequest, NavigationResult> navigateAsync() {
+            return Navigatable.navigationTo(request -> isValid() ? getElement() : null);
         }
 
         @Override
-        public boolean canNavigate() {
-            return isValid();
-        }
-
-        @Override
-        public boolean canNavigateToSource() {
-            return canNavigate();
+        @RequiredReadAction
+        public NavigateOptions calcNavigateOptions() {
+            return NavigateOptions.of(isValid());
         }
 
         @Override

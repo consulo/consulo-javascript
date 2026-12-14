@@ -16,6 +16,7 @@
 
 package consulo.javascript.debugger;
 
+import consulo.navigation.NavigationRunner;
 import consulo.ui.annotation.RequiredUIAccess;
 import consulo.ui.color.ColorValue;
 import consulo.ui.ex.awt.ColoredListCellRenderer;
@@ -71,8 +72,9 @@ public class JavaScriptListPanel<T extends JavaScriptFileInfo> extends JPanel {
                         return;
                     }
 
-                    if (selectedValue.canNavigate()) {
-                        selectedValue.navigate(true);
+                    if (selectedValue.calcNavigateOptions().canNavigate()) {
+                        // the panel has no project, the script carries its own into the navigation
+                        NavigationRunner.navigate(null, selectedValue, true);
                     }
                 }
             }
