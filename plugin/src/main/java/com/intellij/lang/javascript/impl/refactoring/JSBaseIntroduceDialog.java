@@ -25,7 +25,7 @@ import consulo.application.Application;
 import consulo.javascript.localize.JavaScriptLocalize;
 import consulo.language.Language;
 import consulo.language.editor.refactoring.NamesValidator;
-import consulo.language.editor.refactoring.ui.ConflictsDialog;
+import consulo.language.editor.refactoring.ui.ConflictsDialogDescriptor;
 import consulo.language.editor.refactoring.util.CommonRefactoringUtil;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
@@ -46,6 +46,7 @@ import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * @author ven
@@ -215,15 +216,15 @@ public abstract class JSBaseIntroduceDialog extends DialogWrapper implements Bas
             return;
         }
 
-        if (!checkConflicts(name)) {
-            return;
-        }
-
-        super.doOKAction();
+        checkConflicts(name).whenComplete((ok, error) -> {
+            if (Boolean.TRUE.equals(ok)) {
+                super.doOKAction();
+            }
+        });
     }
 
     @RequiredUIAccess
-    private boolean checkConflicts(String name) {
+    private CompletableFuture<Boolean> checkConflicts(String name) {
         PsiElement tmp = isReplaceAllOccurences() ? PsiTreeUtil.findCommonParent(myOccurrences) : myMainOccurrence;
         assert tmp != null;
         JSElement scope = PsiTreeUtil.getNonStrictParentOfType(tmp, JSBlockStatement.class, JSFile.class, JSEmbeddedContentImpl.class);
@@ -266,17 +267,18 @@ public abstract class JSBaseIntroduceDialog extends DialogWrapper implements Bas
             }
         }
 
-        return existing.isNull() || showConflictsDialog(existing.get(), name);
+        if (existing.isNull()) {
+            return CompletableFuture.completedFuture(Boolean.TRUE);
+        }
+        return showConflictsDialog(existing.get(), name);
     }
 
     @RequiredUIAccess
-    private boolean showConflictsDialog(JSNamedElement existing, String name) {
+    private CompletableFuture<Boolean> showConflictsDialog(JSNamedElement existing, String name) {
         LocalizeValue message = existing instanceof JSFunction
             ? JavaScriptLocalize.javascriptIntroduceVariableFunctionAlreadyExists(CommonRefactoringUtil.htmlEmphasize(name))
             : JavaScriptLocalize.javascriptIntroduceVariableVariableAlreadyExists(CommonRefactoringUtil.htmlEmphasize(name));
-        ConflictsDialog conflictsDialog = new ConflictsDialog(myProject, message);
-        conflictsDialog.show();
-        return conflictsDialog.isOK();
+        return new ConflictsDialogDescriptor(myProject, message).showAsync();
     }
 
     @Override
