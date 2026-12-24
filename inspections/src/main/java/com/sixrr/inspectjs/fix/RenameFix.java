@@ -2,13 +2,16 @@ package com.sixrr.inspectjs.fix;
 
 import com.sixrr.inspectjs.InspectionJSFix;
 import com.sixrr.inspectjs.localize.InspectionJSLocalize;
+import consulo.annotation.access.RequiredReadAction;
 import consulo.dataContext.DataManager;
 import consulo.language.editor.inspection.ProblemDescriptor;
+import consulo.language.editor.intention.preview.IntentionPreviewInfo;
 import consulo.language.editor.refactoring.RefactoringFactory;
 import consulo.language.editor.refactoring.RenameRefactoring;
 import consulo.language.editor.refactoring.action.RefactoringActionHandler;
 import consulo.language.editor.refactoring.action.RefactoringActionHandlerFactory;
 import consulo.language.psi.PsiElement;
+import consulo.language.psi.PsiNamedElement;
 import consulo.localize.LocalizeValue;
 import consulo.project.Project;
 
@@ -46,5 +49,20 @@ public class RenameFix extends InspectionJSFix {
             RenameRefactoring renameRefactoring = factory.createRename(elementToRename, m_targetName);
             renameRefactoring.run();
         }
+    }
+
+    @Override
+    public boolean startInWriteAction() {
+        return false;
+    }
+
+    @Override
+    @RequiredReadAction
+    public IntentionPreviewInfo generatePreview(Project project, ProblemDescriptor previewDescriptor) {
+        if (m_targetName != null && previewDescriptor.getPsiElement().getParent() instanceof PsiNamedElement namedElement) {
+            namedElement.setName(m_targetName);
+            return IntentionPreviewInfo.DIFF;
+        }
+        return IntentionPreviewInfo.EMPTY;
     }
 }

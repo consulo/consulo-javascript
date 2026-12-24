@@ -34,6 +34,7 @@ import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.editor.inspection.ProblemHighlightType;
 import consulo.language.editor.inspection.ProblemsHolder;
 import consulo.language.editor.inspection.localize.InspectionLocalize;
+import consulo.language.editor.intention.preview.IntentionPreviewInfo;
 import consulo.language.editor.rawHighlight.HighlightDisplayLevel;
 import consulo.language.editor.template.Template;
 import consulo.language.editor.template.TemplateManager;
@@ -191,6 +192,12 @@ public class JSUntypedDeclarationInspection extends JSInspection {
                 }
                 templateManager.startTemplate(textEditor, t);
             }, uiAccess);
+        }
+
+        @Override
+        @RequiredReadAction
+        public IntentionPreviewInfo generatePreview(Project project, ProblemDescriptor previewDescriptor) {
+            return IntentionPreviewInfo.EMPTY;
         }
     }
 }

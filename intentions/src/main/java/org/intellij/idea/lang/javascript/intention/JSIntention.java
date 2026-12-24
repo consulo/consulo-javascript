@@ -28,6 +28,7 @@ import consulo.xml.language.psi.XmlElement;
 import org.jspecify.annotations.Nullable;
 
 public abstract class JSIntention extends PsiElementBaseIntentionAction {
+    @SafeFieldForPreview
     private final JSElementPredicate predicate;
 
     protected JSIntention() {

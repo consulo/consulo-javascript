@@ -37,6 +37,7 @@ import consulo.language.editor.completion.lookup.LookupElement;
 import consulo.language.editor.completion.lookup.LookupItem;
 import consulo.language.editor.inspection.LocalQuickFix;
 import consulo.language.editor.inspection.ProblemDescriptor;
+import consulo.language.editor.intention.preview.IntentionPreviewInfo;
 import consulo.language.editor.template.*;
 import consulo.language.editor.template.macro.MacroCallNode;
 import consulo.language.editor.template.macro.MacroFactory;
@@ -249,6 +250,12 @@ public abstract class BaseCreateFix implements LocalQuickFix {
                 templateManager.startTemplate(editor, template);
             }, uiAccess);
         }
+    }
+
+    @Override
+    @RequiredReadAction
+    public IntentionPreviewInfo generatePreview(Project project, ProblemDescriptor previewDescriptor) {
+        return IntentionPreviewInfo.EMPTY;
     }
 
     /**

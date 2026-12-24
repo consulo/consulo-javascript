@@ -41,6 +41,7 @@ import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.editor.inspection.ProblemHighlightType;
 import consulo.language.editor.inspection.ProblemsHolder;
 import consulo.language.editor.inspection.localize.InspectionLocalize;
+import consulo.language.editor.intention.preview.IntentionPreviewInfo;
 import consulo.language.editor.template.Template;
 import consulo.language.editor.template.TemplateManager;
 import consulo.language.ast.ASTNode;
@@ -822,6 +823,12 @@ public class JSUnresolvedFunctionInspection extends JSInspection {
                 editor.getCaretModel().moveToOffset(offset);
                 templateManager.startTemplate(editor, text, template);
             }, uiAccess);
+        }
+
+        @Override
+        @RequiredReadAction
+        public IntentionPreviewInfo generatePreview(Project project, ProblemDescriptor previewDescriptor) {
+            return IntentionPreviewInfo.EMPTY;
         }
     }
 }

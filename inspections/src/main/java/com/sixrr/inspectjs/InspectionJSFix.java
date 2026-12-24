@@ -9,13 +9,10 @@ import consulo.language.ast.ASTNode;
 import consulo.language.editor.inspection.LocalQuickFix;
 import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.psi.PsiElement;
-import consulo.language.psi.PsiFile;
 import consulo.language.util.IncorrectOperationException;
 import consulo.logging.Logger;
 import consulo.project.Project;
 import consulo.ui.annotation.RequiredUIAccess;
-import consulo.virtualFileSystem.ReadonlyStatusHandler;
-import consulo.virtualFileSystem.VirtualFile;
 
 
 public abstract class InspectionJSFix implements LocalQuickFix {
@@ -24,9 +21,6 @@ public abstract class InspectionJSFix implements LocalQuickFix {
     public void applyFix(Project project, ProblemDescriptor descriptor) {
         PsiElement problemElement = descriptor.getPsiElement();
         if (problemElement == null || !problemElement.isValid()) {
-            return;
-        }
-        if (isQuickFixOnReadOnlyFile(problemElement)) {
             return;
         }
         try {
@@ -84,17 +78,5 @@ public abstract class InspectionJSFix implements LocalQuickFix {
         parentNode.replaceChild(statementNode, newStatementNode);
         // final CodeStyleManager styleManager = manager.getCodeStyleManager();
         // styleManager.reformat(newStatementNode.getPsi());
-    }
-
-    private static boolean isQuickFixOnReadOnlyFile(PsiElement problemElement) {
-        PsiFile containingPsiFile = problemElement.getContainingFile();
-        if (containingPsiFile == null) {
-            return false;
-        }
-        VirtualFile virtualFile = containingPsiFile.getVirtualFile();
-        Project project = problemElement.getProject();
-        ReadonlyStatusHandler handler = ReadonlyStatusHandler.getInstance(project);
-        ReadonlyStatusHandler.OperationStatus status = handler.ensureFilesWritable(virtualFile);
-        return status.hasReadonlyFiles();
     }
 }

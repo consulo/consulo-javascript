@@ -119,6 +119,7 @@ public class PointlessBitwiseExpressionJSInspection extends JavaScriptInspection
     }
 
     private class PointlessBitwiseFix extends InspectionJSFix {
+        @SafeFieldForPreview
         private final PointlessBitwiseExpressionJSInspectionState myState;
 
         public PointlessBitwiseFix(Object state) {
