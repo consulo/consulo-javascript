@@ -16,7 +16,7 @@
 package com.intellij.lang.javascript.impl.inspections;
 
 import com.intellij.lang.javascript.JavaScriptSupportLoader;
-import com.intellij.lang.javascript.formatter.JSCodeStyleSettings;
+import com.intellij.lang.javascript.formatter.JSCodeStyle;
 import com.intellij.lang.javascript.impl.flex.AddImportECMAScriptClassOrFunctionAction;
 import com.intellij.lang.javascript.inspections.qucikFixes.BaseCreateFix;
 import com.intellij.lang.javascript.inspections.qucikFixes.CreateJSFunctionOrMethodFix;
@@ -28,7 +28,6 @@ import consulo.annotation.component.ExtensionImpl;
 import consulo.javascript.inspections.qucikFixes.CreateJSFunctionFixBase;
 import consulo.javascript.language.JavaScriptFeature;
 import consulo.javascript.localize.JavaScriptLocalize;
-import consulo.language.codeStyle.CodeStyleSettingsManager;
 import consulo.language.editor.inspection.LocalQuickFix;
 import consulo.language.editor.inspection.ProblemsHolder;
 import consulo.language.editor.template.Template;
@@ -370,10 +369,7 @@ public class JSUnresolvedVariableInspection extends JSInspection {
         protected void addBody(Template template, JSReferenceExpression refExpr, PsiFile file) {
             String varName = refExpr.getReferencedName();
             String paramName = varName;
-            JSCodeStyleSettings settings =
-                CodeStyleSettingsManager.getInstance(file.getProject()).getCurrentSettings().getCustomSettings(JSCodeStyleSettings
-                    .class);
-            varName = settings.FIELD_PREFIX + varName;
+            varName = JSCodeStyle.of(file).get(JSCodeStyle.FIELD_PREFIX) + varName;
 
             if (varName.equals(paramName)) {
                 varName = StringUtil.fixVariableNameDerivedFromPropertyName(varName);

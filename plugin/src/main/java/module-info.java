@@ -18,7 +18,7 @@ open module consulo.javascript {
     requires consulo.usage.api;
     requires consulo.find.api;
     requires consulo.ide.api;
-    requires consulo.language.code.style.ui.api;
+    requires consulo.language.code.style.api;
     requires consulo.util.concurrent.coroutine;
 
     requires com.intellij.xml.api;

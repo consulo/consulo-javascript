@@ -17,7 +17,7 @@
 package com.intellij.lang.javascript.psi.impl;
 
 import com.intellij.lang.javascript.JSTokenTypes;
-import com.intellij.lang.javascript.formatter.JSCodeStyleSettings;
+import com.intellij.lang.javascript.formatter.JSCodeStyle;
 import com.intellij.lang.javascript.psi.*;
 import com.intellij.lang.javascript.psi.util.JSUtils;
 import consulo.annotation.access.RequiredReadAction;
@@ -28,7 +28,6 @@ import consulo.language.ast.ASTNode;
 import consulo.language.ast.IElementType;
 import consulo.language.ast.TokenSet;
 import consulo.language.codeStyle.CodeStyleManager;
-import consulo.language.codeStyle.CodeStyleSettingsManager;
 import consulo.language.parser.ParserDefinition;
 import consulo.language.psi.*;
 import consulo.language.util.IncorrectOperationException;
@@ -320,8 +319,7 @@ public class JSChangeUtil {
     }
 
     public static String getSemicolon(Project project) {
-        return CodeStyleSettingsManager.getInstance(project).getCurrentSettings().getCustomSettings(JSCodeStyleSettings.class)
-            .USE_SEMICOLON_AFTER_STATEMENT ? ";" : "";
+        return JSCodeStyle.of(project).get(JSCodeStyle.USE_SEMICOLON_AFTER_STATEMENT) ? ";" : "";
     }
 
     abstract static class BlockAddContext {

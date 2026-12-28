@@ -21,7 +21,7 @@ import consulo.document.util.TextRange;
 import consulo.language.ast.ASTNode;
 import com.intellij.lang.javascript.JSElementTypes;
 import com.intellij.lang.javascript.JSTokenTypes;
-import com.intellij.lang.javascript.formatter.JSCodeStyleSettings;
+import com.intellij.lang.javascript.formatter.JSCodeStyle;
 import com.intellij.lang.javascript.impl.formatter.JSSpacingProcessor;
 import com.intellij.lang.javascript.types.JSFileElementType;
 import consulo.language.ast.IElementType;
@@ -116,17 +116,17 @@ public class JSBlock implements Block {
         }
 
         if (blockElementType == JSElementTypes.PACKAGE_STATEMENT) {
-            JSCodeStyleSettings customSettings =
-                CodeStyleSettingsManager.getSettings(myNode.getPsi().getProject()).getCustomSettings(JSCodeStyleSettings.class);
-            if (customSettings.INDENT_PACKAGE_CHILDREN == JSCodeStyleSettings.INDENT) {
+            if (JSCodeStyle.of(mySettings.getRootSettings()).get(JSCodeStyle.INDENT_PACKAGE_CHILDREN)) {
                 indent = Indent.getNormalIndent();
             }
             else {
                 indent = Indent.getNoneIndent();
             }
         }
+        else if (blockElementType == JSElementTypes.CLASS) {
+            indent = SubBlockVisitor.getMemberIndent(mySettings);
+        }
         else if (blockElementType == JSElementTypes.BLOCK_STATEMENT
-            || blockElementType == JSElementTypes.CLASS
             || blockElementType == JSElementTypes.OBJECT_LITERAL_EXPRESSION) {
             indent = Indent.getNormalIndent();
         }

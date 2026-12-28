@@ -16,7 +16,7 @@
 
 package com.intellij.lang.javascript.impl.generation;
 
-import com.intellij.lang.javascript.formatter.JSCodeStyleSettings;
+import com.intellij.lang.javascript.formatter.JSCodeStyle;
 import com.intellij.lang.javascript.impl.validation.BaseCreateMethodsFix;
 import com.intellij.lang.javascript.impl.validation.JSAnnotatingVisitor;
 import com.intellij.lang.javascript.psi.*;
@@ -28,7 +28,7 @@ import consulo.annotation.access.RequiredWriteAction;
 import consulo.application.Application;
 import consulo.codeEditor.Editor;
 import consulo.javascript.localize.JavaScriptLocalize;
-import consulo.language.codeStyle.CodeStyleSettingsManager;
+import consulo.language.codeStyle.property.CodeStyleValues;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
 import consulo.language.psi.resolve.ResolveState;
@@ -117,8 +117,7 @@ class JavaScriptGenerateAccessorHandler extends BaseJSGenerateHandler {
                 @RequiredUIAccess
                 @RequiredWriteAction
                 public void invoke(Project project, Editor editor, PsiFile file) throws IncorrectOperationException {
-                    JSCodeStyleSettings codeStyleSettings =
-                        CodeStyleSettingsManager.getSettings(project).getCustomSettings(JSCodeStyleSettings.class);
+                    CodeStyleValues codeStyle = JSCodeStyle.of(file);
                     evalAnchor(editor, file);
                     StringBuilder functionText = new StringBuilder("public function ").append(jsClass.getName()).append("(");
                     StringBuilder initialization = new StringBuilder();
@@ -138,7 +137,7 @@ class JavaScriptGenerateAccessorHandler extends BaseJSGenerateHandler {
                         first = false;
 
                         String name = var.getName();
-                        String parameterName = transformVarNameToAccessorName(name, codeStyleSettings);
+                        String parameterName = transformVarNameToAccessorName(name, codeStyle);
 
                         String typeString = var.getTypeString();
                         functionText.append(parameterName).append(typeString != null ? ":" + typeString : "");
@@ -245,8 +244,7 @@ class JavaScriptGenerateAccessorHandler extends BaseJSGenerateHandler {
     @RequiredReadAction
     protected void collectCandidates(JSClass clazz, Collection<JSNamedElementNode> candidates) {
         final LinkedHashMap<String, JSNamedElement> candidatesMap = new LinkedHashMap<>();
-        final JSCodeStyleSettings codeStyleSettings =
-            CodeStyleSettingsManager.getSettings(clazz.getProject()).getCustomSettings(JSCodeStyleSettings.class);
+        CodeStyleValues codeStyle = JSCodeStyle.of(clazz);
         ResolveProcessor processor = new ResolveProcessor(null) {
             {
                 setToProcessMembers(true);
@@ -262,7 +260,7 @@ class JavaScriptGenerateAccessorHandler extends BaseJSGenerateHandler {
                         return true;
                     }
                     String name = variable.getName();
-                    String accessorName = transformVarNameToAccessorName(name, codeStyleSettings);
+                    String accessorName = transformVarNameToAccessorName(name, codeStyle);
                     if (/*!name.equals(accessorName) &&*/ !candidatesMap.containsKey(accessorName)) {
                         candidatesMap.put(accessorName, variable);
                     }
@@ -286,27 +284,27 @@ class JavaScriptGenerateAccessorHandler extends BaseJSGenerateHandler {
 
     private static class MyBaseCreateMethodsFix extends BaseCreateMethodsFix<JSVariable> {
         private GenerationMode myMode;
-        private JSCodeStyleSettings codeStyleSettings;
+        private final CodeStyleValues myCodeStyle;
         private boolean bindableProperties;
         private static final String PARAMETER_NAME = "value";
 
         public MyBaseCreateMethodsFix(GenerationMode mode, JSClass jsClass, boolean _bindableProperties) {
             super(jsClass);
             this.myMode = mode;
-            codeStyleSettings = CodeStyleSettingsManager.getSettings(jsClass.getProject()).getCustomSettings(JSCodeStyleSettings.class);
+            myCodeStyle = JSCodeStyle.of(jsClass);
             bindableProperties = _bindableProperties;
         }
 
         @Override
         @RequiredReadAction
         protected String buildFunctionBodyText(String retType, JSParameterList parameterList, JSVariable func) {
-            String semicolon = codeStyleSettings.USE_SEMICOLON_AFTER_STATEMENT ? ";" : "";
+            String semicolon = myCodeStyle.get(JSCodeStyle.USE_SEMICOLON_AFTER_STATEMENT) ? ";" : "";
             String varName = func.getName();
             if (myMode == GenerationMode.SETTERS) {
                 String checkNeedEvent = "";
                 String dispatchEvent = "";
                 if (bindableProperties) {
-                    String eventName = getEventName(transformVarNameToAccessorName(varName, codeStyleSettings));
+                    String eventName = getEventName(transformVarNameToAccessorName(varName, myCodeStyle));
                     dispatchEvent = "\ndispatchEvent(new Event(\"" + eventName + "\"))" + semicolon;
                     checkNeedEvent = "if(" + varName + "==" + PARAMETER_NAME + ") return" + semicolon + "\n";
                 }
@@ -325,7 +323,7 @@ class JavaScriptGenerateAccessorHandler extends BaseJSGenerateHandler {
 
             if (bindableProperties && myMode == GenerationMode.GETTERS) {
                 baseText.append("[Bindable(event=\"")
-                    .append(getEventName(transformVarNameToAccessorName(function.getName(), codeStyleSettings)))
+                    .append(getEventName(transformVarNameToAccessorName(function.getName(), myCodeStyle)))
                     .append("\")]\n");
             }
 
@@ -364,7 +362,7 @@ class JavaScriptGenerateAccessorHandler extends BaseJSGenerateHandler {
         @Override
         @RequiredReadAction
         protected String buildName(JSVariable fun) {
-            return transformVarNameToAccessorName(super.buildName(fun), codeStyleSettings);
+            return transformVarNameToAccessorName(super.buildName(fun), myCodeStyle);
         }
 
         @Override
@@ -378,11 +376,12 @@ class JavaScriptGenerateAccessorHandler extends BaseJSGenerateHandler {
         }
     }
 
-    private static String transformVarNameToAccessorName(String s, JSCodeStyleSettings codeStyleSettings) {
-        if (StringUtil.startsWith(s, codeStyleSettings.FIELD_PREFIX)) {
-            s = s.substring(codeStyleSettings.FIELD_PREFIX.length());
+    private static String transformVarNameToAccessorName(String s, CodeStyleValues codeStyle) {
+        String fieldPrefix = codeStyle.get(JSCodeStyle.FIELD_PREFIX);
+        if (StringUtil.startsWith(s, fieldPrefix)) {
+            s = s.substring(fieldPrefix.length());
         }
-        return codeStyleSettings.PROPERTY_PREFIX + s;
+        return codeStyle.get(JSCodeStyle.PROPERTY_PREFIX) + s;
     }
 
     @Override

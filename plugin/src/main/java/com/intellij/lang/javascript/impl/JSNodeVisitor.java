@@ -32,7 +32,7 @@ public abstract class JSNodeVisitor {
         if (type instanceof JSFileElementType) {
             visitFile(node);
         }
-        else if (type == JSElementTypes.FUNCTION_DECLARATION) {
+        else if (type == JSElementTypes.FUNCTION_DECLARATION || type == JSElementTypes.FUNCTION_PROPERTY) {
             visitFunctionDeclaration(node);
         }
         else if (type == JSElementTypes.PARAMETER_LIST) {

@@ -18,6 +18,16 @@ client.module.extension.library.scripthost:
     text: Windows Script Host
 client.module.extension.name:
     text: Web
+code.style.option.field.prefix:
+    text: Field prefix
+code.style.option.indent.package.children:
+    text: Indent package statement children
+code.style.option.property.prefix:
+    text: Property prefix
+code.style.option.use.semicolon.after.statement:
+    text: Use semicolon to terminate statements
+code.style.section.naming:
+    text: Naming
 create.class.dialog.title:
     text: Create Class
 create.interface.dialog.title:
@@ -500,8 +510,6 @@ javascript.validation.unused.import:
     text: Unused import
 js.classname.macro.description:
     text: jsClassName()
-js.code.style.tab.name:
-    text: JavaScript / ECMAScript / ActionScript
 js.deprecated.symbols.inspection.name:
     text: Deprecated JavaScript symbol
 js.duplicated.declaration.inspection.name:
@@ -546,9 +554,5 @@ preview.panel.title:
     text: Preview
 this.feature.is.not.supported.by.current.language:
     text: "''{0}'' is not supported by current language version"
-to.indent.package.statement.children:
-    text: '&Indent package statement children'
 typescript.filetype.description:
     text: TypeScript files
-use.semicolon.to.terminate.statement:
-    text: Use &semicolon to terminate statements

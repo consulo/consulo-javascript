@@ -16,12 +16,11 @@
 
 package com.intellij.lang.javascript.impl.refactoring.introduceField;
 
-import com.intellij.lang.javascript.formatter.JSCodeStyleSettings;
+import com.intellij.lang.javascript.formatter.JSCodeStyle;
 import com.intellij.lang.javascript.impl.refactoring.JSBaseClassBasedIntroduceDialog;
 import com.intellij.lang.javascript.psi.*;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.javascript.localize.JavaScriptLocalize;
-import consulo.language.codeStyle.CodeStyleSettingsManager;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.ResolveResult;
 import consulo.project.Project;
@@ -161,10 +160,9 @@ class JSIntroduceFieldDialog extends JSBaseClassBasedIntroduceDialog implements 
     @RequiredReadAction
     protected String suggestCandidateName(JSExpression mainOccurrence) {
         String s = super.suggestCandidateName(mainOccurrence);
-        JSCodeStyleSettings jsCodeStyleSettings = CodeStyleSettingsManager.getSettings(mainOccurrence.getProject())
-            .getCustomSettings(JSCodeStyleSettings.class);
-        if (jsCodeStyleSettings.FIELD_PREFIX.length() > 0) {
-            return jsCodeStyleSettings.FIELD_PREFIX + s;
+        String fieldPrefix = JSCodeStyle.of(mainOccurrence).get(JSCodeStyle.FIELD_PREFIX);
+        if (!fieldPrefix.isEmpty()) {
+            return fieldPrefix + s;
         }
         if (s.length() > 0) {
             return StringUtil.decapitalize(s);

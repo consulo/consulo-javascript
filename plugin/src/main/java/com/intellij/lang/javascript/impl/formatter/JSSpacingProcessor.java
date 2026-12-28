@@ -188,37 +188,21 @@ public class JSSpacingProcessor extends JSNodeVisitor {
     @Override
     @RequiredReadAction
     public void visitPackageStatement(ASTNode node) {
-        if (shouldMakeLBraceOnNextLine()) {
-            myResult = Spacing.createSpacing(
-                0,
-                0,
-                1,
-                mySettings.KEEP_LINE_BREAKS,
-                mySettings.KEEP_BLANK_LINES_IN_CODE
-            );
-            return;
-        }
-        processBlock(node);
+        visitClass(node);
     }
 
     @Override
     @RequiredReadAction
     public void visitClass(ASTNode node) {
-        if (shouldMakeLBraceOnNextLine()) {
-            myResult = Spacing.createSpacing(
-                0,
-                0,
-                1,
-                mySettings.KEEP_LINE_BREAKS,
-                mySettings.KEEP_BLANK_LINES_IN_CODE
-            );
+        if (type2 == JSTokenTypes.LBRACE) {
+            // the metadata of ActionScript is in lines of its own
+            ASTNode keyword = node.findChildByType(TokenSet.create(JSTokenTypes.CLASS_KEYWORD, JSTokenTypes.INTERFACE_KEYWORD));
+            int start = keyword == null ? node.getStartOffset() : keyword.getStartOffset();
+            TextRange dependentRange = new TextRange(start, Math.max(start, myChild1.getTextRange().getEndOffset()));
+            setBraceSpace(mySettings.SPACE_BEFORE_CLASS_LBRACE, mySettings.CLASS_BRACE_STYLE, dependentRange);
             return;
         }
         processBlock(node);
-    }
-
-    private boolean shouldMakeLBraceOnNextLine() {
-        return type2 == JSTokenTypes.LBRACE && mySettings.CLASS_BRACE_STYLE == CodeStyleSettings.NEXT_LINE;
     }
 
     @Override
@@ -237,7 +221,7 @@ public class JSSpacingProcessor extends JSNodeVisitor {
                 myResult = Spacing.getReadOnlySpacing();
             }
             else {
-                boolean keepOneLine = myParent.getPsi() instanceof JSFunction
+                boolean keepOneLine = myParent.getTreeParent() != null && myParent.getTreeParent().getPsi() instanceof JSFunction
                     ? mySettings.KEEP_SIMPLE_METHODS_IN_ONE_LINE
                     : mySettings.KEEP_SIMPLE_BLOCKS_IN_ONE_LINE;
 
@@ -415,7 +399,7 @@ public class JSSpacingProcessor extends JSNodeVisitor {
             setBraceSpace(mySettings.SPACE_BEFORE_IF_LBRACE, mySettings.BRACE_STYLE, dependentRange);
         }
         else if (type2 == JSTokenTypes.ELSE_KEYWORD) {
-            setLineBreakSpace(mySettings.ELSE_ON_NEW_LINE);
+            setLineBreakSpace(mySettings.ELSE_ON_NEW_LINE, mySettings.SPACE_BEFORE_ELSE_KEYWORD);
         }
         else if (type1 == JSTokenTypes.ELSE_KEYWORD && type2 == JSElementTypes.BLOCK_STATEMENT) {
             setBraceSpace(mySettings.SPACE_BEFORE_ELSE_LBRACE, mySettings.BRACE_STYLE, null);
@@ -442,7 +426,7 @@ public class JSSpacingProcessor extends JSNodeVisitor {
     @Override
     public void visitForStatement(ASTNode node) {
         if (type1 == JSTokenTypes.SEMICOLON) {
-            setSingleSpace(true);
+            setSingleSpace(mySettings.SPACE_AFTER_SEMICOLON);
         }
         else if (type2 == JSTokenTypes.SEMICOLON) {
             setSingleSpace(mySettings.SPACE_BEFORE_SEMICOLON);
@@ -473,13 +457,7 @@ public class JSSpacingProcessor extends JSNodeVisitor {
                 );
             }
             else {
-                myResult = Spacing.createSpacing(
-                    1,
-                    1,
-                    0,
-                    mySettings.KEEP_LINE_BREAKS,
-                    mySettings.KEEP_BLANK_LINES_IN_CODE
-                );
+                setSingleSpace(mySettings.SPACE_BEFORE_WHILE_KEYWORD);
             }
         }
         else if (type2 == JSTokenTypes.LPAR) {
@@ -490,7 +468,7 @@ public class JSSpacingProcessor extends JSNodeVisitor {
         }
 
         if (type1 == JSTokenTypes.DO_KEYWORD && type2 == JSElementTypes.BLOCK_STATEMENT) {
-            setBraceSpace(true, mySettings.BRACE_STYLE, null);
+            setBraceSpace(mySettings.SPACE_BEFORE_DO_LBRACE, mySettings.BRACE_STYLE, null);
         }
     }
 
@@ -549,10 +527,10 @@ public class JSSpacingProcessor extends JSNodeVisitor {
             setBraceSpace(mySettings.SPACE_BEFORE_TRY_LBRACE, mySettings.BRACE_STYLE, null);
         }
         else if (type2 == JSElementTypes.CATCH_BLOCK) {
-            setLineBreakSpace(mySettings.CATCH_ON_NEW_LINE);
+            setLineBreakSpace(mySettings.CATCH_ON_NEW_LINE, mySettings.SPACE_BEFORE_CATCH_KEYWORD);
         }
         else if (type2 == JSTokenTypes.FINALLY_KEYWORD) {
-            setLineBreakSpace(mySettings.FINALLY_ON_NEW_LINE);
+            setLineBreakSpace(mySettings.FINALLY_ON_NEW_LINE, mySettings.SPACE_BEFORE_FINALLY_KEYWORD);
         }
         else if (type1 == JSTokenTypes.FINALLY_KEYWORD) {
             setBraceSpace(mySettings.SPACE_BEFORE_FINALLY_LBRACE, mySettings.BRACE_STYLE, null);
@@ -592,7 +570,7 @@ public class JSSpacingProcessor extends JSNodeVisitor {
     @Override
     public void visitArgumentList(ASTNode node) {
         if (type1 == JSTokenTypes.LPAR || type2 == JSTokenTypes.RPAR) {
-            setSingleSpace(false);
+            setSingleSpace(mySettings.SPACE_WITHIN_METHOD_CALL_PARENTHESES && (type1 != JSTokenTypes.LPAR || type2 != JSTokenTypes.RPAR));
         }
         else if (type1 == JSTokenTypes.COMMA) {
             setSingleSpace(mySettings.SPACE_AFTER_COMMA);
@@ -625,6 +603,16 @@ public class JSSpacingProcessor extends JSNodeVisitor {
 
     @Override
     public void visitBinaryExpression(ASTNode node) {
+        // a = 1, b = 2
+        if (type1 == JSTokenTypes.COMMA) {
+            setSingleSpace(mySettings.SPACE_AFTER_COMMA);
+            return;
+        }
+        if (type2 == JSTokenTypes.COMMA) {
+            setSingleSpace(mySettings.SPACE_BEFORE_COMMA);
+            return;
+        }
+
         IElementType opSign = null;
         if (JSTokenTypes.OPERATIONS.contains(type1)) {
             opSign = type1;
@@ -672,9 +660,9 @@ public class JSSpacingProcessor extends JSNodeVisitor {
             option = mySettings.SPACE_AROUND_RELATIONAL_OPERATORS;
         }
         else if (JSTokenTypes.SHIFT_OPERATIONS.contains(opSign)) {
-            option = mySettings.SPACE_AROUND_BITWISE_OPERATORS;
+            option = mySettings.SPACE_AROUND_SHIFT_OPERATORS;
         }
-        else if (opSign == JSTokenTypes.ANDAND || opSign == JSTokenTypes.OROR) {
+        else if (opSign == JSTokenTypes.ANDAND || opSign == JSTokenTypes.OROR || opSign == JSTokenTypes.QUEST_QUEST) {
             option = mySettings.SPACE_AROUND_LOGICAL_OPERATORS;
         }
         else if (opSign == JSTokenTypes.OR || opSign == JSTokenTypes.AND || opSign == JSTokenTypes.XOR) {
@@ -693,7 +681,9 @@ public class JSSpacingProcessor extends JSNodeVisitor {
 
     private void setBraceSpace(boolean needSpaceSetting, int braceStyleSetting, TextRange textRange) {
         int spaces = needSpaceSetting ? 1 : 0;
-        if (braceStyleSetting == CodeStyleSettings.NEXT_LINE_IF_WRAPPED && textRange != null) {
+        // the brace can never follow a comment in the same line
+        boolean isAfterLineComment = type1 == JSTokenTypes.END_OF_LINE_COMMENT;
+        if (braceStyleSetting == CodeStyleSettings.NEXT_LINE_IF_WRAPPED && textRange != null && !isAfterLineComment) {
             myResult = Spacing.createDependentLFSpacing(
                 spaces,
                 spaces,
@@ -703,13 +693,16 @@ public class JSSpacingProcessor extends JSNodeVisitor {
             );
         }
         else {
-            int lineBreaks = braceStyleSetting == CodeStyleSettings.END_OF_LINE ? 0 : 1;
+            // there is nothing before the brace which could be wrapped
+            boolean sameLine = braceStyleSetting == CodeStyleSettings.END_OF_LINE || braceStyleSetting == CodeStyleSettings.NEXT_LINE_IF_WRAPPED;
+            int lineBreaks = sameLine && !isAfterLineComment ? 0 : 1;
             myResult = Spacing.createSpacing(spaces, spaces, lineBreaks, mySettings.KEEP_LINE_BREAKS, mySettings.KEEP_BLANK_LINES_IN_CODE);
         }
     }
 
-    private void setLineBreakSpace(boolean needLineBreak) {
+    private void setLineBreakSpace(boolean needLineBreak, boolean needSpace) {
+        int spaces = needSpace ? 1 : 0;
         int breaks = needLineBreak || myChild1.getElementType() == JSTokenTypes.END_OF_LINE_COMMENT ? 1 : 0;
-        myResult = Spacing.createSpacing(1, 1, breaks, mySettings.KEEP_LINE_BREAKS, mySettings.KEEP_BLANK_LINES_IN_CODE);
+        myResult = Spacing.createSpacing(spaces, spaces, breaks, mySettings.KEEP_LINE_BREAKS, mySettings.KEEP_BLANK_LINES_IN_CODE);
     }
 }

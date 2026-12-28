@@ -20,7 +20,7 @@ import consulo.language.ast.ASTNode;
 import com.intellij.lang.javascript.JSElementTypes;
 import com.intellij.lang.javascript.impl.JSNodeVisitor;
 import com.intellij.lang.javascript.JSTokenTypes;
-import com.intellij.lang.javascript.formatter.JSCodeStyleSettings;
+import com.intellij.lang.javascript.formatter.JSCodeStyle;
 import com.intellij.lang.javascript.impl.formatter.JSSpacingProcessor;
 import com.intellij.lang.javascript.psi.*;
 import com.intellij.lang.javascript.types.JSFileElementType;
@@ -54,6 +54,9 @@ public class SubBlockVisitor extends JSNodeVisitor {
     public void visitElement(ASTNode node) {
         Alignment alignment = getDefaultAlignment(node);
 
+        // the elements share the wrap, else none of them is the second one and gets on a new line
+        Wrap nodeWrap = null;
+
         PsiElement elt = node.getPsi().getFirstChild(); // expand chameleon
 
         while (elt != null) {
@@ -61,7 +64,11 @@ public class SubBlockVisitor extends JSNodeVisitor {
             assert child != null;
 
             if (child.getElementType() != JSTokenTypes.WHITE_SPACE && child.getTextRange().getLength() > 0) {
-                Wrap wrap = getWrap(node, child);
+                WrapType wrapType = getWrapType(node, child);
+                if (wrapType != null && nodeWrap == null) {
+                    nodeWrap = Wrap.createWrap(wrapType, isFirstElementWrapped(node));
+                }
+                Wrap wrap = wrapType == null ? null : nodeWrap;
                 Alignment childAlignment = alignmentProjection(alignment, node, child);
                 Indent childIndent = getIndent(node, child);
                 myBlocks.add(new JSBlock(child, childAlignment, childIndent, wrap, mySettings));
@@ -111,13 +118,13 @@ public class SubBlockVisitor extends JSNodeVisitor {
     }
 
     @Nullable
-    static Alignment getDefaultAlignment(ASTNode node) {
+    private Alignment getDefaultAlignment(ASTNode node) {
         IElementType elementType = node.getElementType();
-        if (elementType == JSElementTypes.FOR_STATEMENT
-            || elementType == JSElementTypes.PARAMETER_LIST
-            || elementType == JSElementTypes.BINARY_EXPRESSION
-            || elementType == JSElementTypes.ASSIGNMENT_EXPRESSION
-            || elementType == JSElementTypes.CONDITIONAL_EXPRESSION) {
+        if (elementType == JSElementTypes.FOR_STATEMENT && mySettings.ALIGN_MULTILINE_FOR
+            || elementType == JSElementTypes.PARAMETER_LIST && mySettings.ALIGN_MULTILINE_PARAMETERS
+            || elementType == JSElementTypes.BINARY_EXPRESSION && mySettings.ALIGN_MULTILINE_BINARY_OPERATION
+            || elementType == JSElementTypes.ASSIGNMENT_EXPRESSION && mySettings.ALIGN_MULTILINE_ASSIGNMENT
+            || elementType == JSElementTypes.CONDITIONAL_EXPRESSION && mySettings.ALIGN_MULTILINE_TERNARY_OPERATION) {
             return Alignment.createAlignment();
         }
 
@@ -144,9 +151,7 @@ public class SubBlockVisitor extends JSNodeVisitor {
         IElementType childElementType = child.getElementType();
 
         if (nodeElementType == JSElementTypes.PACKAGE_STATEMENT && !JSSpacingProcessor.NOT_A_PACKAGE_CONTENT.contains(childElementType)) {
-            JSCodeStyleSettings customSettings =
-                CodeStyleSettingsManager.getSettings(node.getPsi().getProject()).getCustomSettings(JSCodeStyleSettings.class);
-            if (customSettings.INDENT_PACKAGE_CHILDREN == JSCodeStyleSettings.INDENT) {
+            if (JSCodeStyle.of(mySettings.getRootSettings()).get(JSCodeStyle.INDENT_PACKAGE_CHILDREN)) {
                 return Indent.getNormalIndent();
             }
             return Indent.getNoneIndent();
@@ -157,16 +162,7 @@ public class SubBlockVisitor extends JSNodeVisitor {
         }
 
         if (childElementType == JSElementTypes.BLOCK_STATEMENT) {
-            if (nodeElementType == JSElementTypes.FUNCTION_DECLARATION
-                && (mySettings.METHOD_BRACE_STYLE == CodeStyleSettings.NEXT_LINE_SHIFTED
-                || mySettings.METHOD_BRACE_STYLE == CodeStyleSettings.NEXT_LINE_SHIFTED2)) {
-                return Indent.getNormalIndent();
-            }
-            if (mySettings.BRACE_STYLE == CodeStyleSettings.NEXT_LINE_SHIFTED
-                || mySettings.BRACE_STYLE == CodeStyleSettings.NEXT_LINE_SHIFTED2) {
-                return Indent.getNormalIndent();
-            }
-            return Indent.getNoneIndent();
+            return isShifted(getBlockBraceStyle(node)) ? Indent.getNormalIndent() : Indent.getNoneIndent();
         }
 
         if (childElementType == JSElementTypes.CATCH_BLOCK) {
@@ -208,16 +204,17 @@ public class SubBlockVisitor extends JSNodeVisitor {
         if (nodeElementType == JSElementTypes.BLOCK_STATEMENT
             || nodeElementType == JSElementTypes.CLASS
             || nodeElementType == JSElementTypes.PACKAGE_STATEMENT) {
-            ASTNode parent = node.getTreeParent();
-            if (parent != null && parent.getElementType() == JSElementTypes.FUNCTION_DECLARATION
-                && mySettings.METHOD_BRACE_STYLE == CodeStyleSettings.NEXT_LINE_SHIFTED) {
-                return Indent.getNoneIndent();
+            if (nodeElementType == JSElementTypes.BLOCK_STATEMENT) {
+                // the block as a whole is shifted
+                if (getBlockBraceStyle(node.getTreeParent()) == CodeStyleSettings.NEXT_LINE_SHIFTED) {
+                    return Indent.getNoneIndent();
+                }
             }
-            if (mySettings.BRACE_STYLE == CodeStyleSettings.NEXT_LINE_SHIFTED) {
-                return Indent.getNoneIndent();
+            else if (childElementType == JSTokenTypes.LBRACE || childElementType == JSTokenTypes.RBRACE) {
+                return isShifted(mySettings.CLASS_BRACE_STYLE) ? Indent.getNormalIndent() : Indent.getNoneIndent();
             }
             if (JSElementTypes.SOURCE_ELEMENTS.contains(childElementType) || JSTokenTypes.COMMENTS.contains(childElementType)) {
-                return Indent.getNormalIndent();
+                return nodeElementType == JSElementTypes.BLOCK_STATEMENT ? Indent.getNormalIndent() : getMemberIndent(mySettings);
             }
             return Indent.getNoneIndent();
         }
@@ -274,7 +271,7 @@ public class SubBlockVisitor extends JSNodeVisitor {
             || child.getElementType() == JSElementTypes.VAR_STATEMENT)) {
             return defaultAlignment;
         }
-        else if (parent.getElementType() == JSElementTypes.PARAMETER_LIST && child.getElementType() == JSElementTypes.FORMAL_PARAMETER) {
+        else if (parent.getElementType() == JSElementTypes.PARAMETER_LIST && JSElementTypes.PARAMETERS.contains(child.getElementType())) {
             return defaultAlignment;
         }
         else if (parent.getPsi() instanceof JSBinaryExpression && JSElementTypes.EXPRESSIONS.contains(child.getElementType())) {
@@ -290,7 +287,7 @@ public class SubBlockVisitor extends JSNodeVisitor {
 
     @Nullable
     @RequiredReadAction
-    private Wrap getWrap(ASTNode node, ASTNode child) {
+    private WrapType getWrapType(ASTNode node, ASTNode child) {
         WrapType wrapType = null;
         if (node.getElementType() == JSElementTypes.ASSIGNMENT_EXPRESSION) {
             JSAssignmentExpression assignment = (JSAssignmentExpression)node.getPsi();
@@ -339,16 +336,51 @@ public class SubBlockVisitor extends JSNodeVisitor {
             }
         }
         else if (node.getElementType() == JSElementTypes.PARAMETER_LIST) {
-            if (child.getElementType() == JSElementTypes.FORMAL_PARAMETER) {
+            if (JSElementTypes.PARAMETERS.contains(child.getElementType())) {
                 wrapType = WrapType.byLegacyRepresentation(mySettings.METHOD_PARAMETERS_WRAP);
             }
         }
         else if (node.getElementType() == JSElementTypes.FOR_STATEMENT || node.getElementType() == JSElementTypes.FOR_IN_STATEMENT) {
-            if (JSElementTypes.EXPRESSIONS.contains(child.getElementType())) {
+            if (JSElementTypes.EXPRESSIONS.contains(child.getElementType()) || child.getElementType() == JSElementTypes.VAR_STATEMENT) {
                 wrapType = WrapType.byLegacyRepresentation(mySettings.FOR_STATEMENT_WRAP);
             }
         }
 
-        return wrapType == null ? null : Wrap.createWrap(wrapType, false);
+        return wrapType;
+    }
+
+    /**
+     * The first parameter stays after the parenthesis, but an operation has something before the first element with a wrap.
+     */
+    private boolean isFirstElementWrapped(ASTNode node) {
+        IElementType elementType = node.getElementType();
+        return elementType == JSElementTypes.BINARY_EXPRESSION
+            || elementType == JSElementTypes.ASSIGNMENT_EXPRESSION
+            || elementType == JSElementTypes.CONDITIONAL_EXPRESSION && mySettings.TERNARY_OPERATION_SIGNS_ON_NEXT_LINE;
+    }
+
+    /**
+     * @param owner what the block belongs to
+     */
+    private int getBlockBraceStyle(@Nullable ASTNode owner) {
+        if (owner == null || !(owner.getPsi() instanceof JSFunction)) {
+            return mySettings.BRACE_STYLE;
+        }
+        // the brace stays after the arrow
+        return owner.findChildByType(JSTokenTypes.DARROW) != null ? CodeStyleSettings.END_OF_LINE : mySettings.METHOD_BRACE_STYLE;
+    }
+
+    /**
+     * The braces and the members of a class have the same parent, so the shift of the braces has to be added to the one of the members.
+     */
+    static Indent getMemberIndent(CommonCodeStyleSettings settings) {
+        CommonCodeStyleSettings.IndentOptions options = settings.getIndentOptions();
+        return settings.CLASS_BRACE_STYLE == CodeStyleSettings.NEXT_LINE_SHIFTED2 && options != null
+            ? Indent.getSpaceIndent(2 * options.INDENT_SIZE)
+            : Indent.getNormalIndent();
+    }
+
+    private static boolean isShifted(int braceStyle) {
+        return braceStyle == CodeStyleSettings.NEXT_LINE_SHIFTED || braceStyle == CodeStyleSettings.NEXT_LINE_SHIFTED2;
     }
 }
