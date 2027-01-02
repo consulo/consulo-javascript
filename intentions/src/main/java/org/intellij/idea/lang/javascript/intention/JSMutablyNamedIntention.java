@@ -22,13 +22,11 @@ import consulo.localize.LocalizeValue;
 import org.jspecify.annotations.Nullable;
 
 public abstract class JSMutablyNamedIntention extends JSIntention {
-    private LocalizeValue myText = LocalizeValue.empty();
-
     protected abstract LocalizeValue getTextForElement(PsiElement element);
 
     @Override
     public LocalizeValue getName() {
-        return myText.orIfEmpty(getBasicText());
+        return getBasicText();
     }
 
     protected abstract LocalizeValue getBasicText();
@@ -37,12 +35,6 @@ public abstract class JSMutablyNamedIntention extends JSIntention {
     @RequiredReadAction
     protected @Nullable LocalizeValue getFixName(IntentionContext context, PsiElement node) {
         PsiElement element = findMatchingElement(node);
-        if (element != null) {
-            myText = getTextForElement(element);
-            return getName();
-        }
-        else {
-            return null;
-        }
+        return element == null ? null : getTextForElement(element).orIfEmpty(getBasicText());
     }
 }
