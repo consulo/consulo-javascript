@@ -15,20 +15,19 @@
  */
 package org.intellij.idea.lang.javascript.intention;
 
-import consulo.codeEditor.Editor;
+import consulo.annotation.access.RequiredReadAction;
 import consulo.javascript.language.JavaScriptLanguage;
 import consulo.language.Language;
-import consulo.language.editor.intention.PsiElementBaseIntentionAction;
+import consulo.language.editor.intention.ElementIntentionTool;
+import consulo.language.editor.intention.IntentionContext;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
 import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
-import consulo.project.Project;
 import consulo.xml.language.psi.XmlElement;
 import org.jspecify.annotations.Nullable;
 
-public abstract class JSIntention extends PsiElementBaseIntentionAction {
-    @SafeFieldForPreview
+public abstract class JSIntention extends ElementIntentionTool {
     private final JSElementPredicate predicate;
 
     protected JSIntention() {
@@ -36,7 +35,7 @@ public abstract class JSIntention extends PsiElementBaseIntentionAction {
     }
 
     @Override
-    public void invoke(Project project, Editor editor, PsiElement element) throws IncorrectOperationException {
+    protected void applyFix(IntentionContext context, PsiElement element) {
         PsiElement matchingElement = findMatchingElement(element);
         if (matchingElement == null) {
             return;
@@ -72,8 +71,9 @@ public abstract class JSIntention extends PsiElementBaseIntentionAction {
     }
 
     @Override
-    public boolean isAvailable(Project project, Editor editor, @Nullable PsiElement element) {
-        return element != null && findMatchingElement(element) != null;
+    @RequiredReadAction
+    protected @Nullable LocalizeValue getFixName(IntentionContext context, PsiElement element) {
+        return element != null && findMatchingElement(element) != null ? getName() : null;
     }
 
     @Override
@@ -82,5 +82,5 @@ public abstract class JSIntention extends PsiElementBaseIntentionAction {
     }
 
     @Override
-    public abstract LocalizeValue getText();
+    public abstract LocalizeValue getName();
 }

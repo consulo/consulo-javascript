@@ -15,10 +15,10 @@
  */
 package org.intellij.idea.lang.javascript.intention;
 
-import consulo.codeEditor.Editor;
+import consulo.annotation.access.RequiredReadAction;
+import consulo.language.editor.intention.IntentionContext;
 import consulo.language.psi.PsiElement;
 import consulo.localize.LocalizeValue;
-import consulo.project.Project;
 import org.jspecify.annotations.Nullable;
 
 public abstract class JSMutablyNamedIntention extends JSIntention {
@@ -27,21 +27,22 @@ public abstract class JSMutablyNamedIntention extends JSIntention {
     protected abstract LocalizeValue getTextForElement(PsiElement element);
 
     @Override
-    public LocalizeValue getText() {
+    public LocalizeValue getName() {
         return myText.orIfEmpty(getBasicText());
     }
 
     protected abstract LocalizeValue getBasicText();
 
     @Override
-    public boolean isAvailable(Project project, Editor editor, @Nullable PsiElement node) {
+    @RequiredReadAction
+    protected @Nullable LocalizeValue getFixName(IntentionContext context, PsiElement node) {
         PsiElement element = findMatchingElement(node);
         if (element != null) {
             myText = getTextForElement(element);
-            return true;
+            return getName();
         }
         else {
-            return false;
+            return null;
         }
     }
 }

@@ -39,15 +39,12 @@ import consulo.language.editor.impl.intention.RenameFileFix;
 import consulo.language.editor.inspection.LocalQuickFix;
 import consulo.language.editor.inspection.LocalQuickFixProvider;
 import consulo.language.editor.inspection.ProblemDescriptor;
-import consulo.language.editor.intention.IntentionAction;
-import consulo.language.editor.intention.SyntheticIntentionAction;
 import consulo.language.editor.template.Template;
 import consulo.language.editor.template.TemplateManager;
 import consulo.language.editor.template.macro.CompleteMacro;
 import consulo.language.editor.template.macro.MacroCallNode;
 import consulo.language.psi.*;
 import consulo.language.psi.util.PsiTreeUtil;
-import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
 import consulo.module.content.ProjectRootManager;
 import consulo.project.Project;
@@ -107,7 +104,7 @@ public class JSAnnotatingVisitor extends JSElementVisitor implements Annotator {
 
                 if (ref instanceof LocalQuickFixProvider localQuickFixProvider) {
                     for (LocalQuickFix fix : localQuickFixProvider.getQuickFixes()) {
-                        if (fix instanceof IntentionAction intentionAction) {
+                        if (fix instanceof LocalQuickFix intentionAction) {
                             builder = builder.withFix(intentionAction);
                         }
                     }
@@ -1210,7 +1207,7 @@ public class JSAnnotatingVisitor extends JSElementVisitor implements Annotator {
 
                       @NotNull
                       @Override
-                      public String getText() {
+                      public String getName() {
                           return text;
                       }
 
@@ -1267,20 +1264,20 @@ public class JSAnnotatingVisitor extends JSElementVisitor implements Annotator {
             PsiElement nameIdentifier = packageStatement.getNameIdentifier();
             myHolder.newAnnotation(HighlightSeverity.ERROR, JavaScriptLocalize.javascriptValidationMessageIncorrectPackageName(s, expected))
                 .range(nameIdentifier != null ? nameIdentifier : packageStatement.getFirstChild())
-                .withFix(new SyntheticIntentionAction() {
+                .withFix(new LocalQuickFix() {
                     @Override
-                    public LocalizeValue getText() {
+                    public LocalizeValue getName() {
                         return JavaScriptLocalize.javascriptFixPackageName(expected);
                     }
 
                     @Override
-                    public boolean isAvailable(Project project, Editor editor, PsiFile file) {
+                    public boolean isAvailable(ProblemDescriptor descriptor) {
                         return packageStatement.isValid();
                     }
 
                     @Override
                     @RequiredWriteAction
-                    public void invoke(Project project, Editor editor, PsiFile file) throws IncorrectOperationException {
+                    public void applyFix(Project project, ProblemDescriptor descriptor) {
                         JSPackageStatementImpl.doChangeName(project, packageStatement, expected);
                     }
 
@@ -1316,7 +1313,7 @@ public class JSAnnotatingVisitor extends JSElementVisitor implements Annotator {
         checkFileUnderSourceRoot(packageStatement, myHolder);
     }
 
-    public static class RemoveASTNodeFix implements SyntheticIntentionAction, LocalQuickFix {
+    public static class RemoveASTNodeFix implements LocalQuickFix {
         private ASTNode[] myAstNodes;
         private LocalizeValue myProp;
 
@@ -1330,23 +1327,12 @@ public class JSAnnotatingVisitor extends JSElementVisitor implements Annotator {
         }
 
         @Override
-        public LocalizeValue getText() {
+        public LocalizeValue getName() {
             return myProp;
         }
 
         @Override
-        public LocalizeValue getName() {
-            return getText();
-        }
-
-        @Override
-        @RequiredUIAccess
-        public void applyFix(Project project, ProblemDescriptor descriptor) {
-            invoke(project, null, descriptor.getPsiElement().getContainingFile());
-        }
-
-        @Override
-        public boolean isAvailable(Project project, Editor editor, PsiFile file) {
+        public boolean isAvailable(ProblemDescriptor descriptor) {
             for (ASTNode astNode : myAstNodes) {
                 if (!astNode.getPsi().isValid()) {
                     return false;
@@ -1358,7 +1344,8 @@ public class JSAnnotatingVisitor extends JSElementVisitor implements Annotator {
 
         @Override
         @RequiredUIAccess
-        public void invoke(Project project, Editor editor, PsiFile file) throws IncorrectOperationException {
+        public void applyFix(Project project, ProblemDescriptor descriptor) {
+            PsiFile file = descriptor.getFile();
             if (!FileModificationService.getInstance().prepareFileForWrite(file)) {
                 return;
             }
@@ -1375,7 +1362,7 @@ public class JSAnnotatingVisitor extends JSElementVisitor implements Annotator {
         }
     }
 
-    private static class AddOverrideIntentionAction implements SyntheticIntentionAction {
+    private static class AddOverrideIntentionAction implements LocalQuickFix {
         private final JSFunction myNode;
 
         public AddOverrideIntentionAction(JSFunction node) {
@@ -1383,18 +1370,19 @@ public class JSAnnotatingVisitor extends JSElementVisitor implements Annotator {
         }
 
         @Override
-        public LocalizeValue getText() {
+        public LocalizeValue getName() {
             return JavaScriptLocalize.javascriptFixAddOverrideModifier();
         }
 
         @Override
-        public boolean isAvailable(Project project, Editor editor, PsiFile file) {
+        public boolean isAvailable(ProblemDescriptor descriptor) {
             return myNode.isValid();
         }
 
         @Override
         @RequiredUIAccess
-        public void invoke(Project project, Editor editor, PsiFile file) throws IncorrectOperationException {
+        public void applyFix(Project project, ProblemDescriptor descriptor) {
+            PsiFile file = descriptor.getFile();
             if (!FileModificationService.getInstance().prepareFileForWrite(file)) {
                 return;
             }
@@ -1416,7 +1404,7 @@ public class JSAnnotatingVisitor extends JSElementVisitor implements Annotator {
         }
     }
 
-    private static class AddSuperInvokationFix implements SyntheticIntentionAction {
+    private static class AddSuperInvokationFix implements LocalQuickFix {
         private final JSReferenceExpression node;
         private final JSFunction superConstructor;
 
@@ -1426,18 +1414,20 @@ public class JSAnnotatingVisitor extends JSElementVisitor implements Annotator {
         }
 
         @Override
-        public LocalizeValue getText() {
+        public LocalizeValue getName() {
             return JavaScriptLocalize.javascriptFixCreateInvokeSuper();
         }
 
         @Override
-        public boolean isAvailable(Project project, Editor editor, PsiFile file) {
+        public boolean isAvailable(ProblemDescriptor descriptor) {
             return superConstructor.isValid() && node.isValid();
         }
 
         @Override
         @RequiredUIAccess
-        public void invoke(Project project, Editor editor, PsiFile file) throws IncorrectOperationException {
+        public void applyFix(Project project, ProblemDescriptor descriptor) {
+            Editor editor = descriptor.getEditor();
+            PsiFile file = descriptor.getFile();
             if (!FileModificationService.getInstance().prepareFileForWrite(file)) {
                 return;
             }
@@ -1479,7 +1469,7 @@ public class JSAnnotatingVisitor extends JSElementVisitor implements Annotator {
         }
     }
 
-    private static class AddConstructorAndSuperInvokationFix implements SyntheticIntentionAction {
+    private static class AddConstructorAndSuperInvokationFix implements LocalQuickFix {
         private final JSReferenceExpression node;
         private final JSFunction superConstructor;
 
@@ -1489,18 +1479,19 @@ public class JSAnnotatingVisitor extends JSElementVisitor implements Annotator {
         }
 
         @Override
-        public LocalizeValue getText() {
+        public LocalizeValue getName() {
             return JavaScriptLocalize.javascriptFixCreateConstructorInvokeSuper();
         }
 
         @Override
-        public boolean isAvailable(Project project, Editor editor, PsiFile file) {
+        public boolean isAvailable(ProblemDescriptor descriptor) {
             return node.isValid() && superConstructor.isValid();
         }
 
         @Override
         @RequiredUIAccess
-        public void invoke(Project project, Editor editor, PsiFile file) throws IncorrectOperationException {
+        public void applyFix(Project project, ProblemDescriptor descriptor) {
+            PsiFile file = descriptor.getFile();
             if (!FileModificationService.getInstance().prepareFileForWrite(file)) {
                 return;
             }

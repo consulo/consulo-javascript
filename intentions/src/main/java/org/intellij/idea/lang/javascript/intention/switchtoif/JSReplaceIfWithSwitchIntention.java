@@ -20,8 +20,11 @@ import com.intellij.lang.javascript.psi.*;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.component.ExtensionImpl;
 import consulo.javascript.intention.localize.JSIntentionLocalize;
+import consulo.javascript.language.JavaScriptFileType;
+import consulo.javascript.language.JavaScriptLanguage;
+import consulo.language.Language;
 import consulo.language.ast.IElementType;
-import consulo.language.editor.intention.IntentionMetaData;
+import consulo.language.editor.intention.IntentionExample;
 import consulo.language.psi.PsiElement;
 import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
@@ -32,20 +35,45 @@ import org.intellij.idea.lang.javascript.psiutil.*;
 import java.util.*;
 
 @ExtensionImpl
-@IntentionMetaData(
-    ignoreId = "JSReplaceIfWithSwitchIntention",
-    categories = {"JavaScript", "Control Flow"},
-    fileExtensions = "js"
-)
 public class JSReplaceIfWithSwitchIntention extends JSIntention {
     private static final String IF_KEYWORD = "if";
     private static final String DEFAULT_LABEL_NAME = "Label";
     private static final String DEFAULT_CASE_CLAUSE_EXPRESSION = "default: ";
     private static final String LABELED_BREAK_STATEMENT_PREFIX = "break ";
+
+    @Override
+    public String getId() {
+        return "JSReplaceIfWithSwitchIntention";
+    }
+
+    @Override
+    public Language getLanguage() {
+        return JavaScriptLanguage.INSTANCE;
+    }
+
+    @Override
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[]{JSIntentionLocalize.intentionGroupControlFlow()};
+    }
+
+    @Override
+    public LocalizeValue getDescription() {
+        return JSIntentionLocalize.intentionJsReplaceIfWithSwitchDescription();
+    }
+
+    @Override
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            JavaScriptFileType.INSTANCE,
+            JSIntentionLocalize.intentionJsReplaceIfWithSwitchBefore(),
+            JSIntentionLocalize.intentionJsReplaceIfWithSwitchAfter()
+        ));
+    }
+
     private static final String BREAK_STATEMENT = "\nbreak;";
 
     @Override
-    public LocalizeValue getText() {
+    public LocalizeValue getName() {
         return JSIntentionLocalize.switchtoifReplaceIfWithSwitch();
     }
 

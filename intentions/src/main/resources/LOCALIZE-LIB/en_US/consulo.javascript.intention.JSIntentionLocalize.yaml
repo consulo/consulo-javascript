@@ -62,6 +62,22 @@ initialization.merge.declaration.and.initialization:
     text: Merge declaration and initialization
 initialization.split.declaration.and.initialization:
     text: Split into declaration and initialization
+intention.group.boolean:
+    text: Boolean
+intention.group.comments:
+    text: Comments
+intention.group.conditional:
+    text: Conditional
+intention.group.control.flow:
+    text: Control Flow
+intention.group.declaration:
+    text: Declaration
+intention.group.numbers:
+    text: Numbers
+intention.group.other:
+    text: Other
+intention.group.shift:
+    text: Shift
 loop.merge.parallel.for.in.loops:
     text: "Merge 'for-in' loops"
 loop.merge.parallel.for.loops:

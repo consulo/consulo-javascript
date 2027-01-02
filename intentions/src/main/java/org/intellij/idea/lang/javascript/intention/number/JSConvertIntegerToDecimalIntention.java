@@ -19,7 +19,10 @@ import com.intellij.lang.javascript.psi.JSLiteralExpression;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.component.ExtensionImpl;
 import consulo.javascript.intention.localize.JSIntentionLocalize;
-import consulo.language.editor.intention.IntentionMetaData;
+import consulo.javascript.language.JavaScriptFileType;
+import consulo.javascript.language.JavaScriptLanguage;
+import consulo.language.Language;
+import consulo.language.editor.intention.IntentionExample;
 import consulo.language.psi.PsiElement;
 import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
@@ -28,15 +31,41 @@ import org.intellij.idea.lang.javascript.intention.JSIntention;
 import org.intellij.idea.lang.javascript.psiutil.JSElementFactory;
 import org.intellij.idea.lang.javascript.psiutil.NumberUtil;
 
+import java.util.List;
+
 @ExtensionImpl
-@IntentionMetaData(
-    ignoreId = "JSConvertIntegerToDecimalIntention",
-    categories = {"JavaScript", "Numbers"},
-    fileExtensions = "js"
-)
 public class JSConvertIntegerToDecimalIntention extends JSIntention {
     @Override
-    public LocalizeValue getText() {
+    public String getId() {
+        return "JSConvertIntegerToDecimalIntention";
+    }
+
+    @Override
+    public Language getLanguage() {
+        return JavaScriptLanguage.INSTANCE;
+    }
+
+    @Override
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[]{JSIntentionLocalize.intentionGroupNumbers()};
+    }
+
+    @Override
+    public LocalizeValue getDescription() {
+        return JSIntentionLocalize.intentionJsConvertIntegerToDecimalDescription();
+    }
+
+    @Override
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            JavaScriptFileType.INSTANCE,
+            JSIntentionLocalize.intentionJsConvertIntegerToDecimalBefore(),
+            JSIntentionLocalize.intentionJsConvertIntegerToDecimalAfter()
+        ));
+    }
+
+    @Override
+    public LocalizeValue getName() {
         return JSIntentionLocalize.numberConvertIntegerToDecimal();
     }
 

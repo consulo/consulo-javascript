@@ -20,8 +20,11 @@ import com.intellij.lang.javascript.psi.impl.JSChangeUtil;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.component.ExtensionImpl;
 import consulo.javascript.intention.localize.JSIntentionLocalize;
+import consulo.javascript.language.JavaScriptFileType;
+import consulo.javascript.language.JavaScriptLanguage;
+import consulo.language.Language;
 import consulo.language.codeStyle.CodeStyleManager;
-import consulo.language.editor.intention.IntentionMetaData;
+import consulo.language.editor.intention.IntentionExample;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiManager;
 import consulo.language.psi.PsiWhiteSpace;
@@ -34,13 +37,38 @@ import org.intellij.idea.lang.javascript.psiutil.*;
 import java.util.*;
 
 @ExtensionImpl
-@IntentionMetaData(
-    ignoreId = "JSReplaceSwitchWithIfIntention",
-    categories = {"JavaScript", "Control Flow"},
-    fileExtensions = "js"
-)
 public class JSReplaceSwitchWithIfIntention extends JSIntention {
     private static final String IF_PREFIX = "if (";
+
+    @Override
+    public String getId() {
+        return "JSReplaceSwitchWithIfIntention";
+    }
+
+    @Override
+    public Language getLanguage() {
+        return JavaScriptLanguage.INSTANCE;
+    }
+
+    @Override
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[]{JSIntentionLocalize.intentionGroupControlFlow()};
+    }
+
+    @Override
+    public LocalizeValue getDescription() {
+        return JSIntentionLocalize.intentionJsReplaceSwitchWithIfDescription();
+    }
+
+    @Override
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            JavaScriptFileType.INSTANCE,
+            JSIntentionLocalize.intentionJsReplaceSwitchWithIfBefore(),
+            JSIntentionLocalize.intentionJsReplaceSwitchWithIfAfter()
+        ));
+    }
+
     private static final String IF_SUFFIX = ") {";
     private static final String ELSE = "} else {";
     private static final String ELSE_KEYWORD = "else ";
@@ -49,7 +77,7 @@ public class JSReplaceSwitchWithIfIntention extends JSIntention {
     private static final String DEFAULT_LABEL_NAME = "Label";
 
     @Override
-    public LocalizeValue getText() {
+    public LocalizeValue getName() {
         return JSIntentionLocalize.switchtoifReplaceSwitchWithIf();
     }
 

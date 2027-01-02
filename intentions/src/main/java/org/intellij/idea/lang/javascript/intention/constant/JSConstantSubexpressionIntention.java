@@ -22,27 +22,56 @@ import com.intellij.lang.javascript.psi.impl.JSChangeUtil;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.component.ExtensionImpl;
 import consulo.javascript.intention.localize.JSIntentionLocalize;
+import consulo.javascript.language.JavaScriptFileType;
+import consulo.javascript.language.JavaScriptLanguage;
+import consulo.language.Language;
 import consulo.language.ast.IElementType;
-import consulo.language.editor.intention.IntentionMetaData;
+import consulo.language.editor.intention.IntentionExample;
 import consulo.language.psi.PsiElement;
 import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
 import consulo.util.lang.StringEscapeUtil;
-import org.jspecify.annotations.Nullable;
 import org.intellij.idea.lang.javascript.intention.JSElementPredicate;
 import org.intellij.idea.lang.javascript.intention.JSMutablyNamedIntention;
 import org.intellij.idea.lang.javascript.psiutil.BinaryOperatorUtils;
 import org.intellij.idea.lang.javascript.psiutil.ExpressionUtil;
 import org.intellij.idea.lang.javascript.psiutil.JSElementFactory;
 import org.intellij.idea.lang.javascript.psiutil.ParenthesesUtils;
+import org.jspecify.annotations.Nullable;
+
+import java.util.List;
 
 @ExtensionImpl
-@IntentionMetaData(
-    ignoreId = "JSConstantSubexpressionIntention",
-    categories = {"JavaScript", "Other"},
-    fileExtensions = "js"
-)
 public class JSConstantSubexpressionIntention extends JSMutablyNamedIntention {
+    @Override
+    public String getId() {
+        return "JSConstantSubexpressionIntention";
+    }
+
+    @Override
+    public Language getLanguage() {
+        return JavaScriptLanguage.INSTANCE;
+    }
+
+    @Override
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[]{JSIntentionLocalize.intentionGroupOther()};
+    }
+
+    @Override
+    public LocalizeValue getDescription() {
+        return JSIntentionLocalize.intentionJsConstantSubexpressionDescription();
+    }
+
+    @Override
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            JavaScriptFileType.INSTANCE,
+            JSIntentionLocalize.intentionJsConstantSubexpressionBefore(),
+            JSIntentionLocalize.intentionJsConstantSubexpressionAfter()
+        ));
+    }
+
     @Override
     protected JSElementPredicate getElementPredicate() {
         return new ConstantSubexpressionPredicate();

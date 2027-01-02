@@ -19,8 +19,11 @@ import com.intellij.lang.javascript.psi.*;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.component.ExtensionImpl;
 import consulo.javascript.intention.localize.JSIntentionLocalize;
+import consulo.javascript.language.JavaScriptFileType;
+import consulo.javascript.language.JavaScriptLanguage;
+import consulo.language.Language;
 import consulo.language.ast.IElementType;
-import consulo.language.editor.intention.IntentionMetaData;
+import consulo.language.editor.intention.IntentionExample;
 import consulo.language.psi.PsiElement;
 import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
@@ -28,13 +31,39 @@ import org.intellij.idea.lang.javascript.intention.JSElementPredicate;
 import org.intellij.idea.lang.javascript.intention.JSMutablyNamedIntention;
 import org.intellij.idea.lang.javascript.psiutil.*;
 
+import java.util.List;
+
 @ExtensionImpl
-@IntentionMetaData(
-    ignoreId = "JSExtractIncrementIntention",
-    categories = {"JavaScript", "Other"},
-    fileExtensions = "js"
-)
 public class JSExtractIncrementIntention extends JSMutablyNamedIntention {
+    @Override
+    public String getId() {
+        return "JSExtractIncrementIntention";
+    }
+
+    @Override
+    public Language getLanguage() {
+        return JavaScriptLanguage.INSTANCE;
+    }
+
+    @Override
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[]{JSIntentionLocalize.intentionGroupOther()};
+    }
+
+    @Override
+    public LocalizeValue getDescription() {
+        return JSIntentionLocalize.intentionJsExtractIncrementDescription();
+    }
+
+    @Override
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            JavaScriptFileType.INSTANCE,
+            JSIntentionLocalize.intentionJsExtractIncrementBefore(),
+            JSIntentionLocalize.intentionJsExtractIncrementAfter()
+        ));
+    }
+
     @Override
     protected LocalizeValue getBasicText() {
         return JSIntentionLocalize.incrementExtract();

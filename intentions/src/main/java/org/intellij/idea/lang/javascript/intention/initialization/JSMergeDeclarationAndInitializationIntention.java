@@ -19,7 +19,10 @@ import com.intellij.lang.javascript.psi.*;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.component.ExtensionImpl;
 import consulo.javascript.intention.localize.JSIntentionLocalize;
-import consulo.language.editor.intention.IntentionMetaData;
+import consulo.javascript.language.JavaScriptFileType;
+import consulo.javascript.language.JavaScriptLanguage;
+import consulo.language.Language;
+import consulo.language.editor.intention.IntentionExample;
 import consulo.language.psi.PsiElement;
 import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
@@ -30,16 +33,41 @@ import org.intellij.idea.lang.javascript.psiutil.FindReferenceUtil;
 import org.intellij.idea.lang.javascript.psiutil.JSElementFactory;
 
 import java.util.Iterator;
+import java.util.List;
 
 @ExtensionImpl
-@IntentionMetaData(
-    ignoreId = "JSMergeDeclarationAndInitializationIntention",
-    categories = {"JavaScript", "Declaration"},
-    fileExtensions = "js"
-)
 public class JSMergeDeclarationAndInitializationIntention extends JSIntention {
     @Override
-    public LocalizeValue getText() {
+    public String getId() {
+        return "JSMergeDeclarationAndInitializationIntention";
+    }
+
+    @Override
+    public Language getLanguage() {
+        return JavaScriptLanguage.INSTANCE;
+    }
+
+    @Override
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[]{JSIntentionLocalize.intentionGroupDeclaration()};
+    }
+
+    @Override
+    public LocalizeValue getDescription() {
+        return JSIntentionLocalize.intentionJsMergeDeclarationAndInitializationDescription();
+    }
+
+    @Override
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            JavaScriptFileType.INSTANCE,
+            JSIntentionLocalize.intentionJsMergeDeclarationAndInitializationBefore(),
+            JSIntentionLocalize.intentionJsMergeDeclarationAndInitializationAfter()
+        ));
+    }
+
+    @Override
+    public LocalizeValue getName() {
         return JSIntentionLocalize.initializationMergeDeclarationAndInitialization();
     }
 

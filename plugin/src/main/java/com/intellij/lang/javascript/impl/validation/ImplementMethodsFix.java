@@ -21,10 +21,10 @@ import com.intellij.lang.javascript.psi.JSClass;
 import com.intellij.lang.javascript.psi.JSFunction;
 import com.intellij.lang.javascript.psi.JSParameterList;
 import com.intellij.lang.javascript.psi.impl.JSChangeUtil;
-import consulo.codeEditor.Editor;
+import consulo.annotation.access.RequiredWriteAction;
 import consulo.javascript.localize.JavaScriptLocalize;
-import consulo.language.editor.intention.SyntheticIntentionAction;
-import consulo.language.psi.PsiFile;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.localize.LocalizeValue;
 import consulo.project.Project;
 
@@ -32,19 +32,25 @@ import consulo.project.Project;
  * @author Maxim.Mossienko
  * @since 2008-07-17
  */
-public class ImplementMethodsFix extends BaseCreateMethodsFix<JSFunction> implements SyntheticIntentionAction {
+public class ImplementMethodsFix extends BaseCreateMethodsFix<JSFunction> implements LocalQuickFix {
     public ImplementMethodsFix(JSClass jsClass) {
         super(jsClass);
     }
 
     @Override
-    public LocalizeValue getText() {
+    public LocalizeValue getName() {
         return JavaScriptLocalize.javascriptFixImplementMethods();
     }
 
     @Override
-    public boolean isAvailable(Project project, Editor editor, PsiFile file) {
+    public boolean isAvailable(ProblemDescriptor descriptor) {
         return myJsClass.isValid();
+    }
+
+    @Override
+    @RequiredWriteAction
+    public void applyFix(Project project, ProblemDescriptor descriptor) {
+        invoke(project, descriptor.getEditor(), descriptor.getFile());
     }
 
     @Override

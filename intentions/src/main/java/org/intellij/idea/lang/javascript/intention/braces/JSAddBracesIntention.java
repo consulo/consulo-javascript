@@ -19,7 +19,10 @@ import com.intellij.lang.javascript.psi.*;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.component.ExtensionImpl;
 import consulo.javascript.intention.localize.JSIntentionLocalize;
-import consulo.language.editor.intention.IntentionMetaData;
+import consulo.javascript.language.JavaScriptFileType;
+import consulo.javascript.language.JavaScriptLanguage;
+import consulo.language.Language;
+import consulo.language.editor.intention.IntentionExample;
 import consulo.language.psi.PsiComment;
 import consulo.language.psi.PsiElement;
 import consulo.language.util.IncorrectOperationException;
@@ -28,13 +31,39 @@ import org.intellij.idea.lang.javascript.intention.JSElementPredicate;
 import org.intellij.idea.lang.javascript.intention.JSMutablyNamedIntention;
 import org.intellij.idea.lang.javascript.psiutil.JSElementFactory;
 
+import java.util.List;
+
 @ExtensionImpl
-@IntentionMetaData(
-    ignoreId = "JSAddBracesIntention",
-    categories = {"JavaScript", "Control Flow"},
-    fileExtensions = "js"
-)
 public class JSAddBracesIntention extends JSMutablyNamedIntention {
+    @Override
+    public String getId() {
+        return "JSAddBracesIntention";
+    }
+
+    @Override
+    public Language getLanguage() {
+        return JavaScriptLanguage.INSTANCE;
+    }
+
+    @Override
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[]{JSIntentionLocalize.intentionGroupControlFlow()};
+    }
+
+    @Override
+    public LocalizeValue getDescription() {
+        return JSIntentionLocalize.intentionJsAddBracesDescription();
+    }
+
+    @Override
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            JavaScriptFileType.INSTANCE,
+            JSIntentionLocalize.intentionJsAddBracesBefore(),
+            JSIntentionLocalize.intentionJsAddBracesAfter()
+        ));
+    }
+
     @Override
     protected JSElementPredicate getElementPredicate() {
         return new AddBracesPredicate();

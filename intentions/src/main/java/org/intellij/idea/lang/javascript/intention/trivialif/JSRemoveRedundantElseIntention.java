@@ -22,7 +22,10 @@ import com.intellij.lang.javascript.psi.JSStatement;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.component.ExtensionImpl;
 import consulo.javascript.intention.localize.JSIntentionLocalize;
-import consulo.language.editor.intention.IntentionMetaData;
+import consulo.javascript.language.JavaScriptFileType;
+import consulo.javascript.language.JavaScriptLanguage;
+import consulo.language.Language;
+import consulo.language.editor.intention.IntentionExample;
 import consulo.language.psi.PsiElement;
 import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
@@ -31,15 +34,41 @@ import org.intellij.idea.lang.javascript.intention.JSIntention;
 import org.intellij.idea.lang.javascript.psiutil.ErrorUtil;
 import org.intellij.idea.lang.javascript.psiutil.JSElementFactory;
 
+import java.util.List;
+
 @ExtensionImpl
-@IntentionMetaData(
-    ignoreId = "JSRemoveRedundantElseIntention",
-    categories = {"JavaScript", "Control Flow"},
-    fileExtensions = "js"
-)
 public class JSRemoveRedundantElseIntention extends JSIntention {
     @Override
-    public LocalizeValue getText() {
+    public String getId() {
+        return "JSRemoveRedundantElseIntention";
+    }
+
+    @Override
+    public Language getLanguage() {
+        return JavaScriptLanguage.INSTANCE;
+    }
+
+    @Override
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[]{JSIntentionLocalize.intentionGroupControlFlow()};
+    }
+
+    @Override
+    public LocalizeValue getDescription() {
+        return JSIntentionLocalize.intentionJsRemoveRedundantElseDescription();
+    }
+
+    @Override
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            JavaScriptFileType.INSTANCE,
+            JSIntentionLocalize.intentionJsRemoveRedundantElseBefore(),
+            JSIntentionLocalize.intentionJsRemoveRedundantElseAfter()
+        ));
+    }
+
+    @Override
+    public LocalizeValue getName() {
         return JSIntentionLocalize.trivialifRemoveRedundantElse();
     }
 

@@ -21,8 +21,11 @@ import com.intellij.lang.javascript.psi.JSExpression;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.component.ExtensionImpl;
 import consulo.javascript.intention.localize.JSIntentionLocalize;
+import consulo.javascript.language.JavaScriptFileType;
+import consulo.javascript.language.JavaScriptLanguage;
+import consulo.language.Language;
 import consulo.language.ast.IElementType;
-import consulo.language.editor.intention.IntentionMetaData;
+import consulo.language.editor.intention.IntentionExample;
 import consulo.language.psi.PsiElement;
 import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
@@ -33,13 +36,39 @@ import org.intellij.idea.lang.javascript.psiutil.BoolUtils;
 import org.intellij.idea.lang.javascript.psiutil.ErrorUtil;
 import org.intellij.idea.lang.javascript.psiutil.JSElementFactory;
 
+import java.util.List;
+
 @ExtensionImpl
-@IntentionMetaData(
-    ignoreId = "JSRemoveBooleanEqualityIntention",
-    categories = {"JavaScript", "Boolean"},
-    fileExtensions = "js"
-)
 public class JSRemoveBooleanEqualityIntention extends JSMutablyNamedIntention {
+    @Override
+    public String getId() {
+        return "JSRemoveBooleanEqualityIntention";
+    }
+
+    @Override
+    public Language getLanguage() {
+        return JavaScriptLanguage.INSTANCE;
+    }
+
+    @Override
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[]{JSIntentionLocalize.intentionGroupBoolean()};
+    }
+
+    @Override
+    public LocalizeValue getDescription() {
+        return JSIntentionLocalize.intentionJsRemoveBooleanEqualityDescription();
+    }
+
+    @Override
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            JavaScriptFileType.INSTANCE,
+            JSIntentionLocalize.intentionJsRemoveBooleanEqualityBefore(),
+            JSIntentionLocalize.intentionJsRemoveBooleanEqualityAfter()
+        ));
+    }
+
     @Override
     protected LocalizeValue getBasicText() {
         return JSIntentionLocalize.boolRemoveBooleanEquality();

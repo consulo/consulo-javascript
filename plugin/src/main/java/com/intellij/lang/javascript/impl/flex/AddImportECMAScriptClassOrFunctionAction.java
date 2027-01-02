@@ -32,6 +32,7 @@ import consulo.language.editor.hint.QuestionAction;
 import consulo.language.editor.inspection.LocalQuickFix;
 import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.editor.intention.HintAction;
+import consulo.language.editor.intention.IntentionContext;
 import consulo.language.editor.ui.PopupNavigationUtil;
 import consulo.language.editor.ui.PsiElementListCellRenderer;
 import consulo.language.inject.InjectedLanguageManager;
@@ -81,12 +82,12 @@ public class AddImportECMAScriptClassOrFunctionAction implements HintAction, Que
         myEditor = editor;
         PsiElement element = myReference.getElement();
         TextRange textRange = InjectedLanguageManager.getInstance(element.getProject()).injectedToHost(element, element.getTextRange());
-        HintManager.getInstance().showQuestionHint(editor, getText(), textRange.getStartOffset(), textRange.getEndOffset(), this);
+        HintManager.getInstance().showQuestionHint(editor, getName(), textRange.getStartOffset(), textRange.getEndOffset(), this);
         return true;
     }
 
     @Override
-    public LocalizeValue getText() {
+    public LocalizeValue getName() {
         String className = StringUtil.notNullize(calculatedClass);
         return isFunction
             ? JavaScriptLocalize.flexImportFunction(className)
@@ -94,19 +95,10 @@ public class AddImportECMAScriptClassOrFunctionAction implements HintAction, Que
     }
 
     @Override
-    public LocalizeValue getName() {
-        return getText();
-    }
-
-    @Override
-    @RequiredWriteAction
-    public void applyFix(Project project, ProblemDescriptor descriptor) {
-        invoke(project, myEditor, descriptor.getPsiElement().getContainingFile());
-    }
-
-    @Override
     @RequiredReadAction
-    public boolean isAvailable(Project project, Editor editor, PsiFile file) {
+    public boolean isAvailable(ProblemDescriptor descriptor) {
+        Editor editor = descriptor.getEditor();
+        PsiFile file = descriptor.getFile();
         if (!myReference.getElement().isValid()) {
             return false;
         }
@@ -197,7 +189,9 @@ public class AddImportECMAScriptClassOrFunctionAction implements HintAction, Que
 
     @Override
     @RequiredWriteAction
-    public void invoke(final Project project, final Editor editor, PsiFile file) {
+    public void applyFix(Project project, ProblemDescriptor descriptor) {
+        Editor editor = descriptor.getEditor() != null ? descriptor.getEditor() : myEditor;
+        PsiFile file = descriptor.getFile();
         Collection<JSQualifiedNamedElement> candidates = getCandidates(editor, file);
 
         if (candidates.size() > 0) {
@@ -270,7 +264,8 @@ public class AddImportECMAScriptClassOrFunctionAction implements HintAction, Que
     @RequiredWriteAction
     public boolean execute() {
         PsiFile containingFile = myReference.getElement().getContainingFile();
-        invoke(containingFile.getProject(), myEditor, containingFile);
+        Project project = containingFile.getProject();
+        applyFix(project, IntentionContext.of(project, myEditor, containingFile).createDescriptor(this));
 
         return true;
     }

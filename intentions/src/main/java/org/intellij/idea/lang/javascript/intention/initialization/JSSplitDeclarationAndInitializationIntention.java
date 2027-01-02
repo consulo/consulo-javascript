@@ -22,7 +22,10 @@ import com.intellij.lang.javascript.psi.resolve.JSResolveUtil;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.component.ExtensionImpl;
 import consulo.javascript.intention.localize.JSIntentionLocalize;
-import consulo.language.editor.intention.IntentionMetaData;
+import consulo.javascript.language.JavaScriptFileType;
+import consulo.javascript.language.JavaScriptLanguage;
+import consulo.language.Language;
+import consulo.language.editor.intention.IntentionExample;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
 import consulo.language.util.IncorrectOperationException;
@@ -36,16 +39,40 @@ import java.util.ArrayList;
 import java.util.List;
 
 @ExtensionImpl
-@IntentionMetaData(
-    ignoreId = "JSSplitDeclarationAndInitializationIntention",
-    categories = {"JavaScript", "Declaration"},
-    fileExtensions = "js"
-)
 public class JSSplitDeclarationAndInitializationIntention extends JSIntention {
     private static final String VAR_KEYWORD = "var ";
 
     @Override
-    public LocalizeValue getText() {
+    public String getId() {
+        return "JSSplitDeclarationAndInitializationIntention";
+    }
+
+    @Override
+    public Language getLanguage() {
+        return JavaScriptLanguage.INSTANCE;
+    }
+
+    @Override
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[]{JSIntentionLocalize.intentionGroupDeclaration()};
+    }
+
+    @Override
+    public LocalizeValue getDescription() {
+        return JSIntentionLocalize.intentionJsSplitDeclarationAndInitializationDescription();
+    }
+
+    @Override
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            JavaScriptFileType.INSTANCE,
+            JSIntentionLocalize.intentionJsSplitDeclarationAndInitializationBefore(),
+            JSIntentionLocalize.intentionJsSplitDeclarationAndInitializationAfter()
+        ));
+    }
+
+    @Override
+    public LocalizeValue getName() {
         return JSIntentionLocalize.initializationSplitDeclarationAndInitialization();
     }
 

@@ -19,8 +19,11 @@ import com.intellij.lang.javascript.JSTokenTypes;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.component.ExtensionImpl;
 import consulo.javascript.intention.localize.JSIntentionLocalize;
+import consulo.javascript.language.JavaScriptFileType;
+import consulo.javascript.language.JavaScriptLanguage;
+import consulo.language.Language;
 import consulo.language.ast.IElementType;
-import consulo.language.editor.intention.IntentionMetaData;
+import consulo.language.editor.intention.IntentionExample;
 import consulo.language.psi.PsiComment;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiWhiteSpace;
@@ -31,15 +34,41 @@ import org.intellij.idea.lang.javascript.intention.JSIntention;
 import org.intellij.idea.lang.javascript.psiutil.JSElementFactory;
 import org.intellij.idea.lang.javascript.psiutil.TreeUtil;
 
+import java.util.List;
+
 @ExtensionImpl
-@IntentionMetaData(
-    ignoreId = "JSMoveCommentToSeparateLineIntention",
-    categories = {"JavaScript", "Comments"},
-    fileExtensions = "js"
-)
 public class JSMoveCommentToSeparateLineIntention extends JSIntention {
     @Override
-    public LocalizeValue getText() {
+    public String getId() {
+        return "JSMoveCommentToSeparateLineIntention";
+    }
+
+    @Override
+    public Language getLanguage() {
+        return JavaScriptLanguage.INSTANCE;
+    }
+
+    @Override
+    public LocalizeValue[] getGroupPath() {
+        return new LocalizeValue[]{JSIntentionLocalize.intentionGroupComments()};
+    }
+
+    @Override
+    public LocalizeValue getDescription() {
+        return JSIntentionLocalize.intentionJsMoveCommentToSeparateLineDescription();
+    }
+
+    @Override
+    public List<IntentionExample> getExamples() {
+        return List.of(new IntentionExample(
+            JavaScriptFileType.INSTANCE,
+            JSIntentionLocalize.intentionJsMoveCommentToSeparateLineBefore(),
+            JSIntentionLocalize.intentionJsMoveCommentToSeparateLineAfter()
+        ));
+    }
+
+    @Override
+    public LocalizeValue getName() {
         return JSIntentionLocalize.commentMoveCommentToSeparateLine();
     }
 
