@@ -3,7 +3,7 @@
   "project" : "consulo-javascript",
   "projectVersion" : "master",
   "sourceLocale" : "en-US",
-  "generatedAt" : "2026-12-29T01:21:28.401150901Z",
+  "generatedAt" : "2027-01-02T11:23:13.367348240Z",
   "documents" : {
     "com.sixrr.inspectjs.InspectionJSLocalize" : {
       "source" : {
@@ -17,7 +17,7 @@
     },
     "consulo.javascript.intention.JSIntentionLocalize" : {
       "source" : {
-        "sig" : "a0c1e71d2a5c5fe0ddb17c26fe7ba399"
+        "sig" : "26209059f491e8f514bbdf7756a03c5a"
       }
     },
     "consulo.typescript.TypeScriptLocalize" : {
